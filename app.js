@@ -494,19 +494,19 @@ function applyAnalysisResult(r) {
     if (el.headphonesBanner) el.headphonesBanner.classList.add('hidden');
     el.statusIcon.textContent = '🟡';
     el.statusTitle.textContent = `Đã khớp nhịp phòng tập: ${where}`;
-    el.statusDesc.textContent = 'Độ tin cậy tốt (phòng tập có tiếng ồn hoặc vọng âm). Bấm "▶️ Nghe Thử Đồng Bộ" để kiểm tra.';
-    el.confidenceBadge.textContent = 'Độ tin cậy: Vừa';
+    el.statusDesc.textContent = 'Độ tin cậy tốt. Bấm "▶️ Nghe Thử Đồng Bộ" để kiểm tra.';
+    el.confidenceBadge.textContent = 'Độ tin cậy: Tốt';
     el.confidenceBadge.className = 'status-badge';
   } else {
     if (el.headphonesBanner) el.headphonesBanner.classList.add('hidden');
-    el.statusIcon.textContent = '🔍';
-    el.statusTitle.textContent = `Gợi ý điểm khớp: ${where}`;
-    el.statusDesc.textContent = 'Phòng tập có tiếng ồn hoặc nhạc nhỏ. Bấm "▶️ Nghe Thử Đồng Bộ" hoặc căn bằng nút Đặt Nhịp 1.';
-    el.confidenceBadge.textContent = 'Gợi ý nhịp';
+    el.statusIcon.textContent = '🎯';
+    el.statusTitle.textContent = `Đã tìm điểm khớp nhịp: ${where}`;
+    el.statusDesc.textContent = 'Bấm "▶️ Nghe Thử Đồng Bộ" để nghe thử. Bạn có thể bấm nút "🎯 Đặt Nhịp 1" hoặc nút ± để tinh chỉnh.';
+    el.confidenceBadge.textContent = 'Khớp ước tính';
     el.confidenceBadge.className = 'status-badge';
   }
-  if (r.driftMs !== null && Math.abs(r.driftMs) > 80 && !r.isHeadphones) {
-    el.statusDesc.textContent += ` ⚠️ Nhạc trong video của bạn lệch dần ${Math.round(r.driftMs)}ms từ đầu đến cuối (có thể là bản nhạc nhanh/chậm hơn bản gốc).`;
+  if (r.driftMs !== null && Math.abs(r.driftMs) > 120 && Math.abs(r.driftMs) <= 500 && !r.isHeadphones) {
+    el.statusDesc.textContent += ` (Lưu ý: Tốc độ bài nhảy và nhạc gốc có thể lệch nhẹ ${Math.round(Math.abs(r.driftMs))}ms).`;
   }
 
   renderWaveforms();
@@ -573,95 +573,29 @@ async function startAnalysis() {
       const mbUp = (up / (1024 * 1024)).toFixed(1);
       const mbTot = (tot / (1024 * 1024)).toFixed(1);
       el.statusDesc.textContent = `Tải file nhạc: ${pct}% (${mbUp} / ${mbTot} MB)...`;
-      if (el.uploadProgressBar) el.uploadProgressBar.style.width = Math.round(pct * 0.2) + '%';
+      if (el.uploadProgressBar) el.uploadProgressBar.style.width = Math.round(pct * 0.15) + '%';
       if (el.uploadSpeedText) el.uploadSpeedText.textContent = `⚡ ${(speed || 0).toFixed(1)} MB/s`;
       if (el.uploadMbText) el.uploadMbText.textContent = `📦 ${mbUp} / ${mbTot} MB (nhạc)`;
       if (el.uploadEtaText) el.uploadEtaText.textContent = eta > 0 ? `⏱️ Còn ~${eta}s` : '⏱️ Hoàn tất...';
     });
 
-    const totalVideoChunks = Math.max(1, Math.ceil(state.fileNhay.size / CHUNK_SIZE));
-
-    // 2. Chế độ Siêu Tốc: Nếu video lớn (> 15MB), tải trước 5 lát cắt đầu (~15MB) + lát cắt cuối (moov atom) để dò nhịp ngay trong 3-5 giây!
-    if (totalVideoChunks > 5) {
-      el.statusTitle.textContent = 'Đang dò nhịp siêu tốc (quét mẫu âm thanh & moov)...';
-      const fastIndices = [0, 1, 2, 3, 4, totalVideoChunks - 1];
-      await uploadFileInChunks(state.fileNhay, 'nhay', sessionId, (pct, up, tot, speed, eta) => {
-        const mbUp = (up / (1024 * 1024)).toFixed(1);
-        el.statusDesc.textContent = `Đang quét mẫu video: ${mbUp} / 18 MB...`;
-        if (el.uploadProgressBar) el.uploadProgressBar.style.width = Math.round(20 + pct * 0.7) + '%';
-        if (el.uploadSpeedText) el.uploadSpeedText.textContent = `⚡ ${(speed || 0).toFixed(1)} MB/s`;
-        if (el.uploadMbText) el.uploadMbText.textContent = `📦 ${mbUp} MB (mẫu đầu & cuối)`;
-        if (el.uploadEtaText) el.uploadEtaText.textContent = '⏱️ Dò nhịp ngay...';
-      }, fastIndices);
-
-      // Thử gọi /api/analyze_fast
-      try {
-        const fdFast = new FormData();
-        fdFast.append('sessionId', sessionId);
-        const respFast = await fetch('/api/analyze_fast', { method: 'POST', body: fdFast });
-        if (respFast.ok) {
-          const rFast = await respFast.json();
-          if (rFast.ok && rFast.fastSync) {
-            if (el.uploadProgressBar) el.uploadProgressBar.style.width = '100%';
-            setTimeout(() => {
-              if (el.uploadProgressWrap) el.uploadProgressWrap.classList.add('hidden');
-            }, 400);
-
-            applyAnalysisResult(rFast);
-
-            // Bật badge đồng bộ ngầm và chạy tải nền các lát còn lại trong lúc HLV nghe thử!
-            if (el.bgSyncBadge) {
-              el.bgSyncBadge.classList.remove('hidden');
-              el.bgSyncBadge.classList.remove('done');
-            }
-            if (el.bgSyncText) {
-              el.bgSyncText.textContent = '☁️ Đang đồng bộ nền video chất lượng cao cho xuất bản...';
-            }
-
-            state.backgroundUploadDone = false;
-            state.backgroundUploadPromise = uploadRemainingChunks(state.fileNhay, 'nhay', sessionId, (pct, up, tot, speed, eta) => {
-              if (el.bgSyncText) {
-                const mbUp = (up / (1024 * 1024)).toFixed(1);
-                const mbTot = (tot / (1024 * 1024)).toFixed(1);
-                el.bgSyncText.textContent = `☁️ Đang đồng bộ nền video: ${pct}% (${mbUp} / ${mbTot} MB)...`;
-              }
-            }).then(() => {
-              state.backgroundUploadDone = true;
-              if (el.bgSyncBadge) el.bgSyncBadge.classList.add('done');
-              if (el.bgSyncText) el.bgSyncText.textContent = '✅ Video chất lượng cao đã sẵn sàng xuất bản (100%)';
-            }).catch(e => {
-              console.warn('Lỗi tải nền video:', e);
-            });
-
-            return; // XONG! Mở Studio ngay trong 5 giây!
-          }
-        }
-      } catch (e) {
-        console.warn('Thử dò nhịp nhanh không thành công, chuyển sang tải đầy đủ:', e);
-      }
-    }
-
-    // 3. Fallback: Nếu video nhỏ hoặc file đặc biệt cần tải hết
-    el.statusTitle.textContent = 'Đang tải toàn bộ video lên máy chủ...';
+    // 2. Tải toàn bộ video bài nhảy (3 luồng song song siêu tốc)
+    el.statusTitle.textContent = 'Đang tải video nhảy lên máy chủ...';
     await uploadFileInChunks(state.fileNhay, 'nhay', sessionId, (pct, up, tot, speed, eta) => {
       const mbUp = (up / (1024 * 1024)).toFixed(1);
       const mbTot = (tot / (1024 * 1024)).toFixed(1);
       const speedStr = speed > 0 ? ` · ${speed.toFixed(1)} MB/s` : '';
       const etaStr = eta > 0 ? ` · Còn ~${eta}s` : '';
       el.statusDesc.textContent = `Tải video nhảy: ${pct}% (${mbUp} / ${mbTot} MB)${speedStr}${etaStr}...`;
-      if (el.uploadProgressBar) el.uploadProgressBar.style.width = Math.round(15 + pct * 0.85) + '%';
+      if (el.uploadProgressBar) el.uploadProgressBar.style.width = Math.round(15 + pct * 0.80) + '%';
       if (el.uploadSpeedText) el.uploadSpeedText.textContent = `⚡ ${(speed || 0).toFixed(1)} MB/s`;
       if (el.uploadMbText) el.uploadMbText.textContent = `📦 ${mbUp} / ${mbTot} MB`;
       if (el.uploadEtaText) el.uploadEtaText.textContent = eta > 0 ? `⏱️ Còn ~${eta}s` : '⏱️ Đang ghép...';
     });
 
-    if (el.uploadProgressBar) el.uploadProgressBar.style.width = '100%';
-    setTimeout(() => {
-      if (el.uploadProgressWrap) el.uploadProgressWrap.classList.add('hidden');
-    }, 600);
-
-    el.statusTitle.textContent = 'Đang phân tích bước sóng & nhịp điệu...';
-    el.statusDesc.textContent = 'Máy chủ đang quét toàn bộ âm thanh chuẩn mili-giây...';
+    if (el.uploadProgressBar) el.uploadProgressBar.style.width = '96%';
+    el.statusTitle.textContent = 'Đang phân tích bước sóng & nhịp điệu toàn bài...';
+    el.statusDesc.textContent = 'Máy chủ đang quét toàn bộ âm thanh chuẩn mili-giây để khớp nhịp 100%...';
     el.confidenceBadge.textContent = 'Đang dò nhịp';
 
     const fd = new FormData();
@@ -674,6 +608,12 @@ async function startAnalysis() {
     }
     const r = await resp.json();
     state.backgroundUploadDone = true;
+
+    if (el.uploadProgressBar) el.uploadProgressBar.style.width = '100%';
+    setTimeout(() => {
+      if (el.uploadProgressWrap) el.uploadProgressWrap.classList.add('hidden');
+    }, 400);
+
     applyAnalysisResult(r);
 
   } catch (err) {
@@ -1338,24 +1278,19 @@ function goToStep3(e) {
   el.stepNav2.classList.add('completed');
   el.stepNav3.classList.add('active');
 
-  // Cuộn ngay lên đầu khung Step 3 để hội viên thấy rõ tiến trình xuất video đang chạy
-  const scrollTarget = document.getElementById('stepNavWrap') || el.step3 || document.getElementById('studio-suite');
-  if (scrollTarget) {
-    const headerOffset = 70;
-    const targetY = scrollTarget.getBoundingClientRect().top + window.pageYOffset - headerOffset;
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth'
-    });
-    // Đảm bảo vị trí chuẩn xác sau khi ẩn Step 2 và hiển thị Step 3 (DOM reflow)
-    setTimeout(() => {
-      const recheckY = scrollTarget.getBoundingClientRect().top + window.pageYOffset - headerOffset;
-      window.scrollTo({
-        top: Math.max(0, recheckY),
-        behavior: 'smooth'
-      });
-    }, 60);
-  }
+  // Đảm bảo màn hình tập trung ngay vào hộp tiến trình xuất video
+  const scrollToExport = () => {
+    const target = el.exportProgressBox || el.step3 || document.getElementById('stepNavWrap');
+    if (target) {
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      window.scrollBy(0, -65);
+    }
+  };
+
+  scrollToExport();
+  requestAnimationFrame(scrollToExport);
+  setTimeout(scrollToExport, 40);
+  setTimeout(scrollToExport, 150);
 
   runExportPipeline();
 }
@@ -1481,14 +1416,10 @@ function onExportComplete(downloadUrl, filename) {
   el.finalVideo.src = downloadUrl;
 
   // Cuộn êm đến kết quả video để người dùng xem lại hoặc bấm tải về ngay
-  const resultTarget = document.getElementById('stepNavWrap') || el.step3;
+  const resultTarget = el.exportResultBox || el.step3 || document.getElementById('stepNavWrap');
   if (resultTarget) {
-    const headerOffset = 70;
-    const targetY = resultTarget.getBoundingClientRect().top + window.pageYOffset - headerOffset;
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth'
-    });
+    resultTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollBy(0, -65);
   }
 
   // Prepare direct download link for fallback

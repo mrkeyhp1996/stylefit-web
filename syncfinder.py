@@ -52,28 +52,27 @@ def extract_peaks(samples, num_bins=500):
 
 def _safe_local_lag(a, b, a_start, win, expected_lag, search):
     """Locally estimate lag around expected_lag for dance window [a_start, a_start+win)."""
-    seg = a[a_start:a_start + win]
+    if a_start < 0 or a_start + win > len(a):
+        return None
     b_start = a_start - expected_lag - search
     b_end = a_start + win - expected_lag + search
     if b_start < 0 or b_end > len(b):
         return None
     b_seg = b[b_start:b_end]
-    if len(b_seg) < win + search:
+    if len(b_seg) != win + 2 * search:
         return None
-    nfft = 1 << int(np.ceil(np.log2(len(seg) + len(b_seg))))
-    S = np.fft.rfft(seg, nfft)
-    B = np.fft.rfft(b_seg, nfft)
-    R = S * np.conj(B)
-    R_phat = R / (np.abs(R)**0.5 + 1e-9)
-    cc = np.fft.irfft(R_phat, nfft)
-    lags = np.arange(-(len(b_seg) - 1), len(seg))
-    cc = np.concatenate((cc[nfft - (len(b_seg) - 1):], cc[:len(seg)]))
-    k = int(np.argmax(cc))
-    rel_lag = int(lags[k])
-    return expected_lag + search + rel_lag
+    seg = a[a_start:a_start + win]
+    c = signal.correlate(b_seg, seg, mode="valid")
+    k = int(np.argmax(c))
+    c_mean = float(np.mean(c))
+    c_std = float(np.std(c)) + 1e-9
+    if (c[k] - c_mean) / c_std < 2.5:
+        return None
+    local_delta = k - search
+    return expected_lag - local_delta
 
 
-def _drift(a, b, lag, sr, win_s=12, search_s=0.3):
+def _drift(a, b, lag, sr, win_s=10, search_s=0.3):
     win = int(win_s * sr)
     search = int(search_s * sr)
     n, m = len(a), len(b)
@@ -85,7 +84,10 @@ def _drift(a, b, lag, sr, win_s=12, search_s=0.3):
     l2 = _safe_local_lag(a, b, hi - win - sr, win, lag, search)
     if l1 is None or l2 is None:
         return None
-    return float((l2 - l1) / sr * 1000.0)
+    d = float((l2 - l1) / sr * 1000.0)
+    if abs(d) > 600.0:
+        return None
+    return d
 
 
 def find_offset(dance_path, original_path, sr=SR):
@@ -121,7 +123,7 @@ def find_offset(dance_path, original_path, sr=SR):
     a0 = np.maximum(0, lags)
     a1 = np.minimum(n, m + lags)
     overlap = a1 - a0
-    min_overlap = max(6.0 * sr, min(n, m) * 0.20)
+    min_overlap = min(min(n, m) * 0.6, max(3.0 * sr, min(n, m) * 0.20))
     valid = overlap >= min_overlap
 
     # Overlap weighting so small boundary edge slivers cannot falsely beat full-clip overlap
@@ -183,15 +185,18 @@ def find_offset(dance_path, original_path, sr=SR):
     except Exception:
         pass
 
+    dance_rms = float(np.sqrt(np.mean(dance_raw**2)))
+    orig_rms  = float(np.sqrt(np.mean(orig_raw**2)))
+
     # True Headphones Mode detection:
-    # ONLY trigger if the audio correlation is completely flat noise across all lags
-    # (i.e. zero speaker music in the room, dancer wore earbuds)
-    is_headphones = bool(max_env_r < 0.12 and ratio < 1.15 and peak_zscore < 3.5)
+    # ONLY trigger if the audio in dance video is basically digital silence (< 0.018)
+    # AND cross correlation is completely flat (i.e. truly zero music from speaker)
+    is_headphones = bool(dance_rms < 0.018 and max_env_r < 0.12 and ratio < 1.15 and peak_zscore < 3.5)
     if is_headphones:
         level = "headphones"
-    elif ratio >= 1.35 and max_env_r >= 0.20:
+    elif ratio >= 1.30 and max_env_r >= 0.18:
         level = "high"
-    elif ratio >= 1.18 or max_env_r >= 0.18:
+    elif ratio >= 1.15 or max_env_r >= 0.15:
         level = "medium"
     else:
         level = "low"
