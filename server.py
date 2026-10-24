@@ -579,14 +579,17 @@ async def render_video(
 
     is_trimmed = (trim_start > 0) or (duration is not None)
 
-    # Check if Dynamic Slow Zoom is enabled
+    # Check if Dynamic Rhythmic Beat Zoom is enabled (CapCut Pro 💎 Style)
     if bool(zoomEnabled):
         spd = max(5, min(100, int(zoomSpeed)))
-        rng = max(5, min(50, int(zoomRange)))
-        total_frames = max(1, int(dur_sec * fps))
-        frames_to_max = max(1, int(total_frames * (20.0 / spd)))
-        max_z = 1.0 + (rng / 100.0)
-        z_expr = f"min(1.0+{rng/100.0:.3f}*on/{frames_to_max},{max_z:.3f})"
+        rng = max(5, min(40, int(zoomRange)))
+
+        # Cycle duration in seconds: at spd=20 -> ~3.3s, at spd=50 -> ~2.25s, at spd=80 -> ~1.2s
+        cycle_sec = max(0.7, 4.0 - (spd * 0.035))
+        freq = 1.0 / cycle_sec
+        amp = (rng / 100.0) / 2.0
+        # Smooth sinusoidal pulse oscillating between 1.0 and 1.0 + (rng/100)
+        z_expr = f"1.0+{amp:.4f}*(1-cos(2*PI*{freq:.4f}*on/{fps}))"
         vf_zoom = f"zoompan=z='{z_expr}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={out_w}x{out_h}:fps={fps}"
 
         fc = f"[0:v]{vf_zoom}[v];{fc_audio}"

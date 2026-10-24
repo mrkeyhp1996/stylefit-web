@@ -1294,6 +1294,8 @@ function onZoomToggleChange() {
   updatePreviewZoom();
 }
 
+let zoomPreviewPulseTimer = null;
+
 function onZoomParamChange() {
   if (el.zoomSpeedInput) state.zoomSpeed = parseInt(el.zoomSpeedInput.value, 10) || 20;
   if (el.zoomRangeInput) state.zoomRange = parseInt(el.zoomRangeInput.value, 10) || 20;
@@ -1301,7 +1303,21 @@ function onZoomParamChange() {
   if (el.zoomSpeedVal) el.zoomSpeedVal.textContent = state.zoomSpeed;
   if (el.zoomRangeVal) el.zoomRangeVal.textContent = state.zoomRange;
 
-  updatePreviewZoom();
+  if (el.previewVideo && el.previewVideo.paused) {
+    // If paused, pulse the preview to peak zoom so the user immediately sees the visual impact
+    const maxZoom = 1.0 + ((state.zoomRange || 20) / 100.0);
+    el.previewVideo.style.transition = 'transform 0.15s ease-out';
+    el.previewVideo.style.transform = `scale(${maxZoom.toFixed(4)})`;
+    clearTimeout(zoomPreviewPulseTimer);
+    zoomPreviewPulseTimer = setTimeout(() => {
+      if (el.previewVideo) {
+        el.previewVideo.style.transition = '';
+        updatePreviewZoom();
+      }
+    }, 450);
+  } else {
+    updatePreviewZoom();
+  }
 }
 
 function resetZoomDefaults() {
@@ -1328,16 +1344,19 @@ function updatePreviewZoom() {
     el.previewVideo.style.transform = 'scale(1.0)';
     return;
   }
-  const dur = el.previewVideo.duration || state.danceDuration || 60;
   const cur = el.previewVideo.currentTime || 0;
-  const progress = Math.max(0, Math.min(1, cur / Math.max(1, dur)));
+  const spd = Math.max(5, Math.min(100, state.zoomSpeed || 20));
+  const rng = Math.max(5, Math.min(40, state.zoomRange || 20));
 
-  // At default speed=20, it scales smoothly across the full duration
-  const speedMult = (state.zoomSpeed || 20) / 20.0;
-  const effectiveProgress = Math.min(1.0, progress * speedMult);
+  // Dynamic Rhythmic Beat Zoom (CapCut Pro 💎 Style)
+  // Cycle duration in seconds: at spd=20 -> ~3.3s, at spd=50 -> ~2.25s, at spd=80 -> ~1.2s
+  const cycleSec = Math.max(0.7, 4.0 - (spd * 0.035));
+  const freq = 1.0 / cycleSec;
 
-  const maxZoom = 1.0 + ((state.zoomRange || 20) / 100.0);
-  const currentScale = 1.0 + (maxZoom - 1.0) * effectiveProgress;
+  // Smooth sinusoidal pulse oscillating between 0.0 and 1.0
+  const wave = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * freq * cur));
+  const maxZoomDelta = rng / 100.0;
+  const currentScale = 1.0 + (maxZoomDelta * wave);
 
   el.previewVideo.style.transform = `scale(${currentScale.toFixed(4)})`;
   el.previewVideo.style.transformOrigin = 'center center';
