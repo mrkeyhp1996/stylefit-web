@@ -566,9 +566,14 @@ async def render_video(
     fps = vmeta.get("fps", 30)
     dur_sec = duration if duration is not None else vmeta.get("duration", 60.0)
 
+    is_landscape = (w > h) if (w > 0 and h > 0) else False
+
     # Target output dimensions
     if resolutionMode == "tiktok_1080p":
-        out_w, out_h = 1080, 1920
+        if is_landscape:
+            out_w, out_h = 1920, 1080
+        else:
+            out_w, out_h = 1080, 1920
     else:
         out_w, out_h = (w, h) if w > 0 and h > 0 else (1080, 1920)
 
@@ -591,12 +596,12 @@ async def render_video(
         fc = fc_audio
         video_map = "0:v:0"
         if resolutionMode == "tiktok_1080p":
-            if w == 1080 and h == 1920 and not is_trimmed:
+            if w == out_w and h == out_h and not is_trimmed:
                 video_opts = ["-c:v", "copy"]
-            elif w == 1080 and h == 1920 and is_trimmed:
+            elif w == out_w and h == out_h and is_trimmed:
                 video_opts = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-tune", "fastdecode", "-pix_fmt", "yuv420p"]
             else:
-                vf = "scale=1080:1920:force_original_aspect_ratio=decrease:flags=bicubic,pad=1080:1920:(ow-iw)/2:(oh-ih)/2"
+                vf = f"scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:flags=bicubic,pad={out_w}:{out_h}:(ow-iw)/2:(oh-ih)/2"
                 video_opts = ["-vf", vf, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-tune", "fastdecode", "-pix_fmt", "yuv420p"]
         elif is_trimmed:
             video_opts = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-tune", "fastdecode", "-pix_fmt", "yuv420p"]

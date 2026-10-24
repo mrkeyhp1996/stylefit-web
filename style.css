@@ -1032,6 +1032,12 @@ body::before {
   grid-template-columns: 260px 1fr;
   gap: 24px;
   align-items: center;
+  transition: grid-template-columns 0.3s ease;
+}
+
+.player-grid.is-landscape {
+  grid-template-columns: minmax(340px, 1.3fr) 1fr;
+  align-items: start;
 }
 
 .video-container {
@@ -1044,13 +1050,20 @@ body::before {
   overflow: hidden;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
   margin: 0 auto;
+  transition: max-width 0.3s ease, aspect-ratio 0.3s ease;
+}
+
+.video-container.is-landscape {
+  max-width: 100%;
+  aspect-ratio: 16/9;
 }
 
 .video-container video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
+  background: #000;
 }
 
 .video-overlay-play {
@@ -1871,13 +1884,23 @@ body::before {
   border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+  transition: max-width 0.3s ease;
+}
+
+.result-video-wrap.is-landscape {
+  max-width: 560px;
 }
 
 .result-video-wrap video {
   width: 100%;
   aspect-ratio: 9/16;
   display: block;
-  object-fit: cover;
+  object-fit: contain;
+  background: #000;
+}
+
+.result-video-wrap.is-landscape video {
+  aspect-ratio: 16/9;
 }
 
 .download-actions {
@@ -3003,13 +3026,24 @@ body::before {
 
 /* Responsive Adjustments (Mobile-First) */
 @media (max-width: 768px) {
-  .player-grid {
+  .player-grid,
+  .player-grid.is-landscape {
     grid-template-columns: 1fr;
     justify-items: center;
   }
 
   .video-container {
-    max-width: 200px;
+    max-width: 210px;
+  }
+
+  .video-container.is-landscape {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .result-video-wrap.is-landscape {
+    max-width: 100%;
+    width: 100%;
   }
 
   .option-row {

@@ -243,6 +243,7 @@ async function handleFileSelect(type, file) {
     el.previewVideo.onloadedmetadata = () => {
       state.danceDuration = el.previewVideo.duration;
       el.fileMetaNhay.textContent = `${formatSeconds(el.previewVideo.duration)} · ${formatBytes(file.size)}`;
+      applyVideoOrientation();
     };
   } else {
     // Original music source
@@ -452,10 +453,7 @@ function applyAnalysisResult(r) {
   // Handle detected video resolution & fps from phone camera
   if (r.videoMeta) {
     state.videoMeta = r.videoMeta;
-    if (el.detectedVideoBadge) {
-      el.detectedVideoBadge.style.display = 'inline-flex';
-      el.detectedVideoBadge.textContent = `📱 Camera: ${r.videoMeta.label}`;
-    }
+    applyVideoOrientation();
     if (r.videoMeta.is4k) {
       if (el.resTitleOriginal) el.resTitleOriginal.textContent = `Giữ Trọn 4K Ultra HD (${r.videoMeta.fps}fps) Gốc`;
       if (el.resDescOriginal) {
@@ -463,9 +461,16 @@ function applyAnalysisResult(r) {
       }
       selectResolutionMode('original');
     } else if (r.videoMeta.is1080p) {
-      if (el.resTitleOriginal) el.resTitleOriginal.textContent = `Giữ Nguyên Full HD 1080p (${r.videoMeta.fps}fps)`;
+      if (el.resTitleOriginal) {
+        const isLandscape = (r.videoMeta.width > r.videoMeta.height);
+        el.resTitleOriginal.textContent = isLandscape
+          ? `Giữ Trọn Khung Ngang 1080p (${r.videoMeta.fps}fps)`
+          : `Giữ Nguyên Full HD 1080p (${r.videoMeta.fps}fps)`;
+      }
       selectResolutionMode('original');
     }
+  } else {
+    applyVideoOrientation();
   }
 
   const secs = (Math.abs(state.currentOffsetMs) / 1000).toFixed(2);
@@ -749,7 +754,87 @@ function onOffsetChanged() {
 }
 
 // ==========================================
-// 6. SYNCHRONIZED PREVIEW PLAYER
+// 6. ADAPTIVE VIDEO ORIENTATION (LANDSCAPE & PORTRAIT)
+// ==========================================
+function applyVideoOrientation() {
+  const vid = el.previewVideo;
+  if (!vid) return;
+
+  const w = vid.videoWidth || (state.videoMeta ? state.videoMeta.width : 0);
+  const h = vid.videoHeight || (state.videoMeta ? state.videoMeta.height : 0);
+  if (!w || !h) return;
+
+  const isLandscape = (w > h);
+  state.isLandscape = isLandscape;
+
+  const container = document.querySelector('.video-container');
+  const playerGrid = document.querySelector('.player-grid');
+  const badge = el.detectedVideoBadge;
+
+  if (isLandscape) {
+    if (container) {
+      container.classList.add('is-landscape');
+      container.style.aspectRatio = `${w} / ${h}`;
+    }
+    if (playerGrid) {
+      playerGrid.classList.add('is-landscape');
+    }
+    if (badge) {
+      const fps = (state.videoMeta && state.videoMeta.fps) ? ` · ${state.videoMeta.fps}fps` : '';
+      badge.textContent = `📺 Camera Khung Ngang: ${w}x${h}${fps}`;
+      badge.style.display = 'inline-flex';
+    }
+    if (el.resTitleOriginal) {
+      el.resTitleOriginal.textContent = `Giữ Trọn Khung Ngang Gốc (${w}x${h})`;
+    }
+    if (el.resDescOriginal) {
+      el.resDescOriginal.textContent = `Giữ trọn 100% góc rộng sân khấu và độ nét camera (${w}x${h}). Không bị cắt mép 2 bên, xem trên màn hình lớn hoặc TV tuyệt đẹp.`;
+    }
+  } else {
+    if (container) {
+      container.classList.remove('is-landscape');
+      container.style.aspectRatio = '9 / 16';
+    }
+    if (playerGrid) {
+      playerGrid.classList.remove('is-landscape');
+    }
+    if (badge) {
+      const fps = (state.videoMeta && state.videoMeta.fps) ? ` · ${state.videoMeta.fps}fps` : '';
+      badge.textContent = `📱 Camera Khung Dọc: ${w}x${h}${fps}`;
+      badge.style.display = 'inline-flex';
+    }
+    if (el.resTitleOriginal) {
+      el.resTitleOriginal.textContent = `Giữ Trọn Khung Dọc Gốc (${w}x${h})`;
+    }
+    if (el.resDescOriginal) {
+      el.resDescOriginal.textContent = `Giữ trọn 100% độ nét đỉnh cao từ camera (${w}x${h}). Chuẩn khung hình dọc TikTok/Reels sắc nét.`;
+    }
+  }
+}
+
+function applyFinalVideoOrientation() {
+  const vid = el.finalVideo;
+  if (!vid) return;
+
+  const w = vid.videoWidth || (state.videoMeta ? state.videoMeta.width : 0);
+  const h = vid.videoHeight || (state.videoMeta ? state.videoMeta.height : 0);
+  const isLandscape = (w > h);
+
+  const resultWrap = document.querySelector('.result-video-wrap');
+  if (resultWrap) {
+    if (isLandscape) {
+      resultWrap.classList.add('is-landscape');
+      if (w && h) vid.style.aspectRatio = `${w} / ${h}`;
+      else vid.style.aspectRatio = '16 / 9';
+    } else {
+      resultWrap.classList.remove('is-landscape');
+      vid.style.aspectRatio = '9 / 16';
+    }
+  }
+}
+
+// ==========================================
+// 6.1. SYNCHRONIZED PREVIEW PLAYER
 // ==========================================
 function setupPreviewDurations() {
   if (!el.previewVideo) return;
@@ -762,6 +847,7 @@ function setupPreviewDurations() {
       state.danceDuration = el.previewVideo.duration;
       if (el.durationTimeText) el.durationTimeText.textContent = formatSeconds(el.previewVideo.duration);
       updateScrubberTimeDisplay(el.previewVideo.currentTime);
+      applyVideoOrientation();
     }
   };
 
@@ -1414,6 +1500,10 @@ function onExportComplete(downloadUrl, filename) {
 
   // Stream preview video with Range support
   el.finalVideo.src = downloadUrl;
+  el.finalVideo.onloadedmetadata = () => {
+    applyFinalVideoOrientation();
+  };
+  applyFinalVideoOrientation();
 
   // Cuộn êm đến kết quả video để người dùng xem lại hoặc bấm tải về ngay
   const resultTarget = el.exportResultBox || el.step3 || document.getElementById('stepNavWrap');
