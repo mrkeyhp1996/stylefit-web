@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=6.6">
+  <link rel="stylesheet" href="style.css?v=6.7">
 </head>
 <body>
 
@@ -44,17 +44,47 @@
       <nav class="desktop-nav">
         <a href="#hero" class="nav-link active">Trang Chủ</a>
 
+        <!-- Phòng Tập Hải Phòng Dropdown -->
+        <div class="nav-dropdown">
+          <a href="#step-dance" class="nav-link nav-dropdown-trigger">
+            <span>💃</span> Phòng Tập Hải Phòng ▾
+          </a>
+          <div class="nav-dropdown-menu">
+            <a href="#step-dance" class="dropdown-item">
+              <span class="d-icon">💃</span>
+              <div>
+                <strong>Bộ Môn Step Dance</strong>
+                <span>Đốt 600–800 kcal & Quét Tanita</span>
+              </div>
+            </a>
+            <a href="#co-so" class="dropdown-item">
+              <span class="d-icon">📍</span>
+              <div>
+                <strong>2 Cơ Sở & Lịch Ca Tập</strong>
+                <span>Thiện Lôi & Hồng Bàng</span>
+              </div>
+            </a>
+            <a href="#bang-gia" class="dropdown-item">
+              <span class="d-icon">🏷️</span>
+              <div>
+                <strong>Bảng Giá Gói Tập</strong>
+                <span>Vé trải nghiệm 0đ & Gói quý ưu đãi</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
         <!-- Studio Tools Dropdown -->
         <div class="nav-dropdown">
           <a href="#studio-suite" class="nav-link nav-dropdown-trigger" onclick="switchSuiteTab('sync')">
-            <span class="sparkle">⚡</span> Bộ Công Cụ Studio ▾
+            <span class="sparkle">⚡</span> Studio Online ▾
           </a>
           <div class="nav-dropdown-menu">
             <a href="#ghep-nhac" class="dropdown-item" onclick="switchSuiteTab('sync')">
               <span class="d-icon">🎵</span>
               <div>
                 <strong>Ghép Nhạc Chuẩn Nhịp</strong>
-                <span>Khớp nhịp sóng âm mili-giây</span>
+                <span>Khớp nhịp sóng âm mili-giây AI</span>
               </div>
             </a>
             <a href="#tai-nhac" class="dropdown-item" onclick="switchSuiteTab('dl')">
@@ -64,7 +94,7 @@
                 <span>YouTube, Reels, TikTok, SoundCloud</span>
               </div>
             </a>
-            <a href="drop.html" class="dropdown-item">
+            <a href="#airdrop" class="dropdown-item" onclick="switchSuiteTab('drop')">
               <span class="d-icon">🚀</span>
               <div>
                 <strong>StyleFit AirDrop (P2P)</strong>
@@ -74,9 +104,6 @@
           </div>
         </div>
 
-        <a href="#step-dance" class="nav-link">Step Dance</a>
-        <a href="#co-so" class="nav-link">2 Cơ Sở & Lịch Tập</a>
-        <a href="#bang-gia" class="nav-link">Bảng Giá</a>
         <a href="#faq" class="nav-link">Hỏi Đáp</a>
       </nav>
 
@@ -86,7 +113,7 @@
           <span class="btn-icon">👤</span> Cổng Hội Viên
         </a>
         <a href="#dang-ky" class="btn-header-cta">
-          <span class="btn-icon">🔥</span> Tập Thử 0đ
+          <span class="btn-icon">🔥</span> Nhận Vé 0đ
         </a>
 
         <!-- Mobile Menu Toggle Button -->
@@ -106,6 +133,8 @@
       </div>
       <nav class="drawer-nav">
         <a href="#hero" class="drawer-link" onclick="closeMobileDrawer()">🏠 Trang Chủ</a>
+
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:1px;color:#00E5FF;margin:8px 0 2px 4px;">⚡ STUDIO SÁNG TẠO ONLINE</div>
         <a href="#ghep-nhac" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('sync'); closeMobileDrawer();">
           🎵 Ghép Nhạc Chuẩn Nhịp (AI Sync)
         </a>
@@ -115,10 +144,14 @@
         <a href="#airdrop" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('drop'); closeMobileDrawer();">
           🚀 StyleFit AirDrop (Truyền File P2P)
         </a>
+
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:1px;color:var(--primary);margin:14px 0 2px 4px;">💃 PHÒNG TẬP TẠI HẢI PHÒNG</div>
         <a href="#step-dance" class="drawer-link" onclick="closeMobileDrawer()">💃 Bộ Môn Step Dance</a>
         <a href="#co-so" class="drawer-link" onclick="closeMobileDrawer()">📍 2 Cơ Sở & Lịch Tập</a>
         <a href="#bang-gia" class="drawer-link" onclick="closeMobileDrawer()">🏷️ Bảng Giá Gói Tập</a>
         <a href="#faq" class="drawer-link" onclick="closeMobileDrawer()">❓ Câu Hỏi Thường Gặp</a>
+
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:1px;color:#94A3B8;margin:14px 0 2px 4px;">🔥 HỘI VIÊN & ĐĂNG KÝ</div>
         <a href="#dang-ky" class="drawer-link highlight" onclick="closeMobileDrawer()">🔥 Đăng Ký Tập Thử Miễn Phí (0đ)</a>
         <a href="https://stylefit-hp.netlify.app" target="_blank" class="drawer-link member" onclick="closeMobileDrawer()">👤 Đăng Nhập Cổng Hội Viên</a>
         <a href="https://www.tiktok.com/@duyk_stephi" target="_blank" class="drawer-link tiktok" onclick="closeMobileDrawer()">📱 TikTok HLV DuyK StepHi</a>
@@ -1058,6 +1091,15 @@
               <div class="bento-metric-label">Tốc độ siết mỡ so với Gym/Chạy bộ</div>
             </div>
           </div>
+          <div class="showcase-media-slot">
+            <span class="media-slot-badge">🔥 HIGH ENERGY CLASS</span>
+            <img src="bento-class.jpg" alt="Lớp học Step Dance StyleFit" class="showcase-img" onerror="this.parentElement.classList.add('has-placeholder')">
+            <div class="showcase-placeholder">
+              <span class="ph-icon">💃</span>
+              <strong>Không Gian Lớp Học Step Dance</strong>
+              <span>Học viên hòa nhịp bùng nổ cùng HLV tại sàn tập</span>
+            </div>
+          </div>
         </div>
 
         <!-- Card 2: Music Energy -->
@@ -1092,6 +1134,15 @@
           <div style="margin-top: 16px; font-size: 0.82rem; color: var(--text-dim); display: flex; align-items: center; gap: 6px;">
             <span>⭐ 100% Học viên mới</span> • <span>Hòa nhập ngay buổi đầu</span>
           </div>
+          <div class="showcase-media-slot">
+            <span class="media-slot-badge">👟 KÈM 1:1 NGƯỜI MỚI</span>
+            <img src="bento-coach.jpg" alt="HLV kèm động tác bục" class="showcase-img" onerror="this.parentElement.classList.add('has-placeholder')">
+            <div class="showcase-placeholder">
+              <span class="ph-icon">👟</span>
+              <strong>Hướng Dẫn Bước Bục Cơ Bản</strong>
+              <span>HLV kèm cặp, chỉnh dáng từng chuyển động</span>
+            </div>
+          </div>
         </div>
 
         <!-- Card 4: Tanita Body Scan -->
@@ -1116,6 +1167,15 @@
             <div style="text-align: right;">
               <div class="bento-metric-val" style="color: #FFFFFF;">Tanita MC-780</div>
               <div class="bento-metric-label">Máy đo đa tần số chuyên dụng</div>
+            </div>
+          </div>
+          <div class="showcase-media-slot">
+            <span class="media-slot-badge">📊 MÁY QUÉT TANITA MC-780</span>
+            <img src="bento-tanita.jpg" alt="Đo chỉ số cơ thể Tanita" class="showcase-img" onerror="this.parentElement.classList.add('has-placeholder')">
+            <div class="showcase-placeholder">
+              <span class="ph-icon">📊</span>
+              <strong>Máy Đo Đa Tần Số Tanita</strong>
+              <span>Phân tích chuẩn xác 9 chỉ số cơ mỡ & tuổi sinh học</span>
             </div>
           </div>
         </div>
@@ -1153,6 +1213,17 @@
             <p class="branch-address" style="color: var(--primary); font-size: 0.92rem; margin: 10px 0 14px; display: flex; align-items: center; gap: 6px;">
               <span>📍</span> <strong>Khu vực Thiện Lộc / Thiên Lôi, Lê Chân, Hải Phòng</strong>
             </p>
+
+            <div class="branch-showroom-slot">
+              <span class="media-slot-badge">🏢 CƠ SỞ 1 · THIÊN LÔI</span>
+              <span class="showroom-status-tag">🟢 ĐANG MỞ CỬA</span>
+              <img src="branch-thienloi.jpg" alt="Phòng tập StyleFit Thiên Lôi" class="showroom-img" onerror="this.parentElement.classList.add('has-placeholder')">
+              <div class="showroom-placeholder">
+                <span class="ph-icon">🏢</span>
+                <strong>Phòng Tập StyleFit Thiên Lôi</strong>
+                <span>Sàn gỗ giảm chấn tiêu chuẩn & bục tập cao cấp</span>
+              </div>
+            </div>
 
             <ul class="branch-amenities">
               <li>✨ Sàn gỗ giảm chấn bảo vệ cổ chân & khớp gối</li>
@@ -1218,6 +1289,17 @@
             <p class="branch-address" style="color: var(--primary); font-size: 0.92rem; margin: 10px 0 14px; display: flex; align-items: center; gap: 6px;">
               <span>📍</span> <strong>Trung Tâm Quận Hồng Bàng, Hải Phòng</strong>
             </p>
+
+            <div class="branch-showroom-slot">
+              <span class="media-slot-badge">🏢 CƠ SỞ 2 · HỒNG BÀNG</span>
+              <span class="showroom-status-tag">🟢 ĐANG MỞ CỬA</span>
+              <img src="branch-hongbang.jpg" alt="Phòng tập StyleFit Hồng Bàng" class="showroom-img" onerror="this.parentElement.classList.add('has-placeholder')">
+              <div class="showroom-placeholder">
+                <span class="ph-icon">🏢</span>
+                <strong>Phòng Tập StyleFit Hồng Bàng</strong>
+                <span>Studio Dark Luxury phong cách hiện đại & bãi đỗ xe</span>
+              </div>
+            </div>
 
             <ul class="branch-amenities">
               <li>✨ Studio thiết kế phong cách Dark Luxury hiện đại</li>
@@ -1526,19 +1608,31 @@
   <section class="founder-section">
     <div class="container founder-container">
       <div class="founder-card">
-        <div class="founder-badge">FOUNDER & MASTER COACH</div>
-        <h2>HLV DuyK StepHi</h2>
-        <p class="founder-bio">
-          Người tiên phong phát triển phong trào <strong>Step Dance phong cách Stephi</strong> tại Hải Phòng. 
-          Với đam mê bất tận với âm nhạc và thể thao, HLV DuyK cùng đội ngũ StyleFit đã truyền cảm hứng thay đổi vóc dáng cho hàng nghìn học viên, tạo nên một cộng đồng nhảy năng động, tích cực và tràn đầy sức sống.
-        </p>
-        <div class="founder-actions">
-          <a href="https://www.tiktok.com/@duyk_stephi" target="_blank" class="btn-tiktok">
-            <span class="btn-icon">📱</span> Kênh TikTok @duyk_stephi
-          </a>
-          <a href="#ghep-nhac" class="btn-founder-tool">
-            <span class="btn-icon">🎵</span> Trải Nghiệm Ghép Nhạc Của HLV
-          </a>
+        <div class="founder-profile-grid">
+          <div class="founder-avatar-slot">
+            <img src="duyk-profile.jpg" alt="HLV DuyK StepHi" class="founder-avatar-img" onerror="this.parentElement.classList.add('has-placeholder')">
+            <div class="founder-avatar-placeholder">
+              <span class="ph-icon">🕺</span>
+              <strong style="color:var(--primary); font-size:1.05rem;">DuyK StepHi</strong>
+              <span style="font-size:0.8rem; color:var(--text-muted);">Master Coach</span>
+            </div>
+          </div>
+          <div class="founder-info-col">
+            <div class="founder-badge">FOUNDER & MASTER COACH</div>
+            <h2>HLV DuyK StepHi</h2>
+            <p class="founder-bio">
+              Người tiên phong phát triển phong trào <strong>Step Dance phong cách Stephi</strong> tại Hải Phòng. 
+              Với niềm đam mê bất tận với âm nhạc và thể thao, HLV DuyK cùng đội ngũ StyleFit đã truyền cảm hứng thay đổi vóc dáng cho hàng nghìn học viên, kiến tạo một cộng đồng nhảy hiện đại tràn đầy năng lượng bứt phá.
+            </p>
+            <div class="founder-actions">
+              <a href="https://www.tiktok.com/@duyk_stephi" target="_blank" class="btn-tiktok">
+                <span class="btn-icon">📱</span> Kênh TikTok @duyk_stephi
+              </a>
+              <a href="#ghep-nhac" class="btn-founder-tool" onclick="switchSuiteTab('sync')">
+                <span class="btn-icon">🎵</span> Trải Nghiệm Ghép Nhạc Của HLV
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1574,11 +1668,26 @@
     </div>
   </footer>
 
+  <!-- MOBILE FLOATING QUICK ACTION BAR -->
+  <div id="mobileQuickBar" class="mobile-quick-bar">
+    <div class="quick-bar-inner">
+      <a href="#studio-suite" class="btn-quick-tool" onclick="switchSuiteTab('sync')">
+        <span>⚡</span> <span>Ghép Nhạc AI</span>
+      </a>
+      <a href="#dang-ky" class="btn-quick-lead">
+        <span>🔥</span> <span>Nhận Vé Tập 0đ</span>
+      </a>
+      <a href="https://zalo.me/0989000000" target="_blank" class="btn-quick-zalo" title="Chat Zalo HLV">
+        💬
+      </a>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=6.6"></script>
+  <script src="app.js?v=6.7"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>

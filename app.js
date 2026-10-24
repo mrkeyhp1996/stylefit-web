@@ -2175,14 +2175,39 @@ async function triggerMediaDownload(encodedUrl, formatId, btnEl) {
 
 // Initialize on DOM ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initMediaDownloader);
+  document.addEventListener('DOMContentLoaded', () => {
+    initMediaDownloader();
+    initMobileQuickBar();
+  });
 } else {
   initMediaDownloader();
+  initMobileQuickBar();
 }
 
 // Global exposure
 window.switchDownloaderTab = switchDownloaderTab;
 window.hideDownloaderAlert = hideDownloaderAlert;
 window.triggerMediaDownload = triggerMediaDownload;
+
+// Floating Mobile Quick Bar Scroll Listener
+function initMobileQuickBar() {
+  const quickBar = document.getElementById('mobileQuickBar');
+  if (!quickBar) return;
+  
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      window.requestAnimationFrame(() => {
+        if (window.scrollY > 300 && window.innerWidth <= 768) {
+          quickBar.classList.add('visible');
+        } else {
+          quickBar.classList.remove('visible');
+        }
+        ticking = false;
+      });
+      ticking = true;
+    }
+  }, { passive: true });
+}
 
 
