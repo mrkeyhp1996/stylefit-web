@@ -28,6 +28,7 @@ const state = {
   trimStartSec: 0,
   trimEndSec: 0,
   resolutionMode: 'tiktok_1080p',
+  manualOrientationMode: 'auto',
   zoomEnabled: true,
   zoomSpeed: 20,
   zoomRange: 20,
@@ -775,39 +776,56 @@ function onOffsetChanged() {
 // ==========================================
 // 6. ADAPTIVE VIDEO ORIENTATION (LANDSCAPE & PORTRAIT)
 // ==========================================
+function setVideoOrientationMode(mode) {
+  state.manualOrientationMode = mode;
+  ['Auto', 'Landscape', 'Portrait'].forEach(m => {
+    const btn = document.getElementById('btnOrient' + m);
+    if (btn) btn.classList.toggle('active', m.toLowerCase() === mode);
+  });
+  applyVideoOrientation();
+}
+
 function applyVideoOrientation() {
   const vid = el.previewVideo;
   if (!vid) return;
 
   const w = vid.videoWidth || (state.videoMeta ? state.videoMeta.width : 0);
   const h = vid.videoHeight || (state.videoMeta ? state.videoMeta.height : 0);
-  if (!w || !h) return;
 
-  const isLandscape = (w > h);
+  let isLandscape;
+  if (state.manualOrientationMode === 'landscape') {
+    isLandscape = true;
+  } else if (state.manualOrientationMode === 'portrait') {
+    isLandscape = false;
+  } else {
+    // Tự động nhận diện từ kích thước pixel của video
+    isLandscape = (w > 0 && h > 0) ? (w > h) : false;
+  }
   state.isLandscape = isLandscape;
 
   const container = document.querySelector('.video-container');
   const playerGrid = document.querySelector('.player-grid');
-  const badge = el.detectedVideoBadge;
+  const badge = document.getElementById('detectedVideoBadge') || el.detectedVideoBadge;
 
   if (isLandscape) {
     if (container) {
       container.classList.add('is-landscape');
-      container.style.aspectRatio = `${w} / ${h}`;
+      container.style.aspectRatio = (w && h && w > h) ? `${w} / ${h}` : '16 / 9';
     }
     if (playerGrid) {
       playerGrid.classList.add('is-landscape');
     }
     if (badge) {
       const fps = (state.videoMeta && state.videoMeta.fps) ? ` · ${state.videoMeta.fps}fps` : '';
-      badge.textContent = `📺 Camera Khung Ngang: ${w}x${h}${fps}`;
+      const dim = (w && h) ? `${w}x${h}` : '16:9';
+      badge.textContent = `📺 Khung Ngang: ${dim}${fps}`;
       badge.style.display = 'inline-flex';
     }
     if (el.resTitleOriginal) {
-      el.resTitleOriginal.textContent = `Giữ Trọn Khung Ngang Gốc (${w}x${h})`;
+      el.resTitleOriginal.textContent = `Giữ Trọn Khung Ngang Gốc (${w && h ? `${w}x${h}` : '16:9'})`;
     }
     if (el.resDescOriginal) {
-      el.resDescOriginal.textContent = `Giữ trọn 100% góc rộng sân khấu và độ nét camera (${w}x${h}). Không bị cắt mép 2 bên, xem trên màn hình lớn hoặc TV tuyệt đẹp.`;
+      el.resDescOriginal.textContent = `Giữ trọn 100% góc rộng sân khấu và độ nét camera. Không bị cắt mép 2 bên, xem trên màn hình lớn hoặc TV tuyệt đẹp.`;
     }
   } else {
     if (container) {
@@ -819,14 +837,15 @@ function applyVideoOrientation() {
     }
     if (badge) {
       const fps = (state.videoMeta && state.videoMeta.fps) ? ` · ${state.videoMeta.fps}fps` : '';
-      badge.textContent = `📱 Camera Khung Dọc: ${w}x${h}${fps}`;
+      const dim = (w && h) ? `${w}x${h}` : '9:16';
+      badge.textContent = `📱 Khung Dọc: ${dim}${fps}`;
       badge.style.display = 'inline-flex';
     }
     if (el.resTitleOriginal) {
-      el.resTitleOriginal.textContent = `Giữ Trọn Khung Dọc Gốc (${w}x${h})`;
+      el.resTitleOriginal.textContent = `Giữ Trọn Khung Dọc Gốc (${w && h ? `${w}x${h}` : '9:16'})`;
     }
     if (el.resDescOriginal) {
-      el.resDescOriginal.textContent = `Giữ trọn 100% độ nét đỉnh cao từ camera (${w}x${h}). Chuẩn khung hình dọc TikTok/Reels sắc nét.`;
+      el.resDescOriginal.textContent = `Giữ trọn 100% độ nét đỉnh cao từ camera. Chuẩn khung hình dọc TikTok/Reels sắc nét.`;
     }
   }
 }

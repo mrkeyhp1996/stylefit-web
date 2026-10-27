@@ -1027,34 +1027,109 @@ body::before {
   box-shadow: var(--shadow-card);
 }
 
+/* Video Orientation Switch Bar */
+.video-orientation-switch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: rgba(18, 18, 24, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.v-orient-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v-orient-icon {
+  font-size: 1.1rem;
+}
+
+.v-orient-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.detected-video-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #00E5FF;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.v-orient-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-orient-pill {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-orient-pill:hover {
+  color: #FFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-orient-pill.active {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: #00E5FF;
+  color: #00E5FF;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+}
+
 .player-grid {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 280px 1fr;
   gap: 24px;
   align-items: center;
   transition: grid-template-columns 0.3s ease;
 }
 
 .player-grid.is-landscape {
-  grid-template-columns: minmax(340px, 1.3fr) 1fr;
+  grid-template-columns: minmax(380px, 1.4fr) 1fr;
   align-items: start;
 }
 
 .video-container {
   position: relative;
   width: 100%;
-  max-width: 260px;
+  max-width: 280px;
   aspect-ratio: 9/16;
   background: #000;
   border-radius: var(--radius-md);
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
   margin: 0 auto;
   transition: max-width 0.3s ease, aspect-ratio 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .video-container.is-landscape {
-  max-width: 100%;
+  max-width: 560px;
+  width: 100%;
   aspect-ratio: 16/9;
 }
 

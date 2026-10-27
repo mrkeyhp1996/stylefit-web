@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=6.9">
+  <link rel="stylesheet" href="style.css?v=7.0">
 </head>
 <body>
 
@@ -478,6 +478,26 @@
 
           <!-- Video & Audio Preview Player -->
           <div class="preview-player-card">
+            <!-- Thanh chuyển đổi tỉ lệ xem video (Khung ngang 16:9 / Khung dọc 9:16) -->
+            <div class="video-orientation-switch-bar">
+              <div class="v-orient-left">
+                <span class="v-orient-icon">🖥️</span>
+                <span class="v-orient-title">Khung hình xem trước:</span>
+                <span id="detectedVideoBadge" class="detected-video-badge" style="display:none;"></span>
+              </div>
+              <div class="v-orient-pills">
+                <button type="button" class="btn-orient-pill active" id="btnOrientAuto" onclick="setVideoOrientationMode('auto')" title="Tự động nhận diện khung hình từ file video">
+                  ⚡ Tự Động
+                </button>
+                <button type="button" class="btn-orient-pill" id="btnOrientLandscape" onclick="setVideoOrientationMode('landscape')" title="Ép xem khung ngang 16:9 rộng rãi chuẩn TV/Sân khấu">
+                  📺 Khung Ngang (16:9)
+                </button>
+                <button type="button" class="btn-orient-pill" id="btnOrientPortrait" onclick="setVideoOrientationMode('portrait')" title="Xem khung dọc 9:16 chuẩn TikTok/Reels">
+                  📱 Khung Dọc (9:16)
+                </button>
+              </div>
+            </div>
+
             <div class="player-grid">
               
               <div class="video-container-col">
@@ -1697,7 +1717,7 @@
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=6.9"></script>
+  <script src="app.js?v=7.0"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>
