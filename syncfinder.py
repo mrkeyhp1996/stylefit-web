@@ -134,11 +134,22 @@ def find_offset(dance_path, original_path, sr=SR):
     dance_rms = float(np.sqrt(np.mean(dance_raw**2)))
     orig_rms  = float(np.sqrt(np.mean(orig_raw**2)))
 
+    # 2. Rhythmic energy envelope correlation (15 Hz lowpass)
+    sos_lp = signal.butter(3, 15.0, btype="low", fs=sr, output="sos")
+    dance_env = signal.sosfiltfilt(sos_lp, np.abs(dance_band))
+    orig_env  = signal.sosfiltfilt(sos_lp, np.abs(orig_band))
+    dance_env = (dance_env - np.mean(dance_env)) / (np.std(dance_env) + 1e-9)
+    orig_env  = (orig_env - np.mean(orig_env)) / (np.std(orig_env) + 1e-9)
+
+    D_env = np.fft.rfft(dance_env, nfft)
+    O_env = np.fft.rfft(orig_env, nfft)
+    cc_env = np.fft.irfft(D_env * np.conj(O_env), nfft)
+    cc_env = np.concatenate((cc_env[nfft - (m - 1):], cc_env[:n]))
+
     # Accurate Overlap Energy Normalization (Pearson Correlation)
-    # Avoid deflating scores by total song length sqrt(n * m)
-    # Compute local energy in the overlap window using cumulative sums
-    d_sq = np.pad(dance_band**2, (1, 0))
-    o_sq = np.pad(orig_band**2, (1, 0))
+    # Normalized strictly using envelope energies in the overlap window via cumulative sums
+    d_sq = np.pad(dance_env**2, (1, 0))
+    o_sq = np.pad(orig_env**2, (1, 0))
     cs_d = np.cumsum(d_sq)
     cs_o = np.cumsum(o_sq)
 
