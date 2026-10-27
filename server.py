@@ -501,8 +501,18 @@ async def render_video(
     if not sessionId.isalnum():
         raise HTTPException(status_code=400, detail="sessionId không hợp lệ")
     sdir = UPLOADS_DIR / sessionId
-    goc = next(iter(sdir.glob("goc.*")), None) if sdir.exists() else None
-    nhay = next(iter(sdir.glob("nhay.*")), None) if sdir.exists() else None
+
+    # Wait briefly if chunk assembly is completing
+    goc = None
+    nhay = None
+    for _ in range(20):
+        if sdir.exists():
+            goc = next((f for f in sdir.glob("goc.*") if f.is_file() and not f.name.endswith(".part")), None)
+            nhay = next((f for f in sdir.glob("nhay.*") if f.is_file() and not f.name.endswith(".part")), None)
+            if goc and nhay:
+                break
+        await asyncio.sleep(0.5)
+
     if not goc or not nhay:
         raise HTTPException(status_code=404, detail="Phiên làm việc đã hết hạn hoặc file đã bị xóa. Hãy quay lại bước 1 và chọn lại video.")
 
@@ -555,6 +565,10 @@ async def render_video(
     # Audio mixing filter
     if vr > 0:
         fc_audio = (f"{music_chain}[m];[0:a]volume={vr}[r];"
+                    f"[m][r]amix=inputs=2:duration=first:normalize=0[a]")
+    elif music_seek < -0.05:
+        # If user kept uncut lead-in with roomVol=0, keep natural room audio during lead-in so video is never mute
+        fc_audio = (f"{music_chain}[m];[0:a]volume=1.0[r];"
                     f"[m][r]amix=inputs=2:duration=first:normalize=0[a]")
     else:
         fc_audio = f"{music_chain}[a]"

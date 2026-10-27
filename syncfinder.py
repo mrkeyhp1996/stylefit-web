@@ -19,7 +19,7 @@ SR = 8000
 
 def decode_audio(path, sr=SR):
     """Decode any media file to mono float32 at `sr` using ffmpeg with maximum multi-thread speed."""
-    cmd = ["ffmpeg", "-v", "error", "-threads", "0", "-i", str(path), "-vn", "-sn", "-ac", "1",
+    cmd = ["ffmpeg", "-v", "error", "-threads", "0", "-i", str(path), "-map", "0:a:0?", "-vn", "-sn", "-ac", "1",
            "-ar", str(sr), "-f", "f32le", "-"]
     out = subprocess.run(cmd, capture_output=True)
     # If ffmpeg returned non-zero due to truncated end, but still decoded at least 2 seconds of audio, keep it!
@@ -131,29 +131,39 @@ def find_offset(dance_path, original_path, sr=SR):
     score_band = np.full(len(lags), -np.inf)
     score_band[valid] = cc_band[valid] * overlap_weight
 
-    # 2. Rhythmic energy envelope correlation (15 Hz lowpass)
-    sos_lp = signal.butter(3, 15.0, btype="low", fs=sr, output="sos")
-    dance_env = signal.sosfiltfilt(sos_lp, np.abs(dance_band))
-    orig_env  = signal.sosfiltfilt(sos_lp, np.abs(orig_band))
-    dance_env = (dance_env - np.mean(dance_env)) / (np.std(dance_env) + 1e-9)
-    orig_env  = (orig_env - np.mean(orig_env)) / (np.std(orig_env) + 1e-9)
+    dance_rms = float(np.sqrt(np.mean(dance_raw**2)))
+    orig_rms  = float(np.sqrt(np.mean(orig_raw**2)))
 
-    D_env = np.fft.rfft(dance_env, nfft)
-    O_env = np.fft.rfft(orig_env, nfft)
-    cc_env = np.fft.irfft(D_env * np.conj(O_env), nfft)
-    cc_env = np.concatenate((cc_env[nfft - (m - 1):], cc_env[:n]))
+    # Accurate Overlap Energy Normalization (Pearson Correlation)
+    # Avoid deflating scores by total song length sqrt(n * m)
+    # Compute local energy in the overlap window using cumulative sums
+    d_sq = np.pad(dance_band**2, (1, 0))
+    o_sq = np.pad(orig_band**2, (1, 0))
+    cs_d = np.cumsum(d_sq)
+    cs_o = np.cumsum(o_sq)
 
+    # Overlap intervals: dance [a0, a1), goc [b0, b1) where b0 = a0 - lag, b1 = a1 - lag
+    b0 = a0 - lags
+    b1 = a1 - lags
+    energy_d = np.maximum(1e-6, cs_d[a1[valid]] - cs_d[a0[valid]])
+    energy_o = np.maximum(1e-6, cs_o[b1[valid]] - cs_o[b0[valid]])
+    norm_denom = np.sqrt(energy_d * energy_o)
+
+    # Normalized Envelope Correlation (-1.0 to 1.0)
     score_env = np.full(len(lags), -np.inf)
-    score_env[valid] = (cc_env[valid] / np.sqrt(n * m)) * overlap_weight
+    score_env[valid] = np.clip(cc_env[valid] / norm_denom, -1.0, 1.0) * overlap_weight
+    max_env_r = float(np.max(score_env[valid])) if np.any(valid) else 0.0
 
-    # Standardize and fuse scores
+    # Bandpass PHAT standardized score
     s_std = float(np.std(score_band[valid])) + 1e-9
-    e_std = float(np.std(score_env[valid])) + 1e-9
     score_band_norm = (score_band - float(np.mean(score_band[valid]))) / s_std
-    score_env_norm  = (score_env - float(np.mean(score_env[valid]))) / e_std
+
+    # Env standardized score
+    e_std = float(np.std(score_env[valid])) + 1e-9
+    score_env_norm = (score_env - float(np.mean(score_env[valid]))) / e_std
 
     combined = np.full(len(lags), -np.inf)
-    combined[valid] = score_band_norm[valid] * 0.6 + score_env_norm[valid] * 0.4
+    combined[valid] = score_band_norm[valid] * 0.55 + score_env_norm[valid] * 0.45
 
     best = int(np.argmax(combined))
     best_lag = int(lags[best])
@@ -165,8 +175,6 @@ def find_offset(dance_path, original_path, sr=SR):
     peak = float(combined[best])
     second = float(combined[mask & valid][second_idx]) if np.any(mask & valid) else 0.0
     ratio = float(peak / (second + 1e-9))
-
-    max_env_r = float(np.max(score_env[valid]))
     peak_zscore = float(score_band_norm[best])
 
     # Sub-sample refinement via quadratic interpolation
@@ -185,18 +193,15 @@ def find_offset(dance_path, original_path, sr=SR):
     except Exception:
         pass
 
-    dance_rms = float(np.sqrt(np.mean(dance_raw**2)))
-    orig_rms  = float(np.sqrt(np.mean(orig_raw**2)))
-
     # True Headphones Mode detection:
-    # ONLY trigger if the audio in dance video is basically digital silence (< 0.018)
+    # ONLY trigger if the audio in dance video is basically digital silence (< 0.005)
     # AND cross correlation is completely flat (i.e. truly zero music from speaker)
-    is_headphones = bool(dance_rms < 0.018 and max_env_r < 0.12 and ratio < 1.15 and peak_zscore < 3.5)
+    is_headphones = bool(dance_rms < 0.006 and max_env_r < 0.06 and ratio < 1.12 and peak_zscore < 3.0)
     if is_headphones:
         level = "headphones"
-    elif ratio >= 1.30 and max_env_r >= 0.18:
+    elif ratio >= 1.25 and max_env_r >= 0.12:
         level = "high"
-    elif ratio >= 1.15 or max_env_r >= 0.15:
+    elif ratio >= 1.10 or max_env_r >= 0.08:
         level = "medium"
     else:
         level = "low"

@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=6.8">
+  <link rel="stylesheet" href="style.css?v=6.9">
 </head>
 <body>
 
@@ -462,7 +462,17 @@
                 <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(+500)" title="Tiến 0.5 giây">+0.5s</button>
                 <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(+1000)" title="Tiến 1 giây">+1s</button>
               </div>
-              <button type="button" class="btn-reset-nudge" onclick="resetToAutoOffset()" title="Quay lại độ lệch tự động gợi ý">↺ Khớp tự động</button>
+
+              <!-- Quick Bar Shift (Cứu cánh 1 chạm: Nhảy chuẩn 1 khuôn nhạc EDM) -->
+              <div class="quick-bar-shift-group" style="display: flex; gap: 8px; margin-top: 10px; justify-content: center; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn-nudge-bar" onclick="adjustOffsetBar(-1)" title="Lùi 1 khuôn nhạc (1.6s - 4 phách EDM)" style="padding: 6px 14px; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.35); color: #00E5FF; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                  ⏪ -1 Khuôn Nhạc (1.6s)
+                </button>
+                <button type="button" class="btn-nudge-bar" onclick="adjustOffsetBar(+1)" title="Tiến 1 khuôn nhạc (1.6s - 4 phách EDM)" style="padding: 6px 14px; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.35); color: #00E5FF; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                  ⏩ +1 Khuôn Nhạc (1.6s)
+                </button>
+                <button type="button" class="btn-reset-nudge" onclick="resetToAutoOffset()" title="Quay lại độ lệch tự động gợi ý">↺ Khớp tự động</button>
+              </div>
             </div>
           </div>
 
@@ -1687,7 +1697,7 @@
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=6.8"></script>
+  <script src="app.js?v=6.9"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>

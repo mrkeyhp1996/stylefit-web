@@ -517,6 +517,15 @@ function applyAnalysisResult(r) {
   renderWaveforms();
   setupPreviewDurations();
 
+  // Tự động tua video xem thử đến đúng khoảnh khắc bắt đầu vào nhạc (Triệt tiêu 100% thời gian chờ im lặng)
+  const offSecVal = state.currentOffsetMs / 1000;
+  if (offSecVal > 0.05 && el.previewVideo) {
+    const targetSeek = Math.min(el.previewVideo.duration || state.danceDuration || 60, offSecVal);
+    el.previewVideo.currentTime = targetSeek;
+    updateScrubberTimeDisplay(targetSeek);
+    updatePlayheadPosition();
+  }
+
   // UNLOCK Preview Player - now safe to play synced video!
   el.btnPlayPause.disabled = false;
   el.btnPlayPause.style.opacity = '1';
@@ -726,6 +735,16 @@ function adjustOffset(deltaMs) {
   onOffsetChanged();
 }
 
+function adjustOffsetBar(direction) {
+  // 1 Bar in Step Dance / Vinahouse EDM (150 BPM) is ~1600ms (1.6s)
+  adjustOffset(direction * 1600);
+}
+
+window.adjustOffset = adjustOffset;
+window.adjustOffsetBar = adjustOffsetBar;
+window.onOffsetInputChange = onOffsetInputChange;
+window.resetToAutoOffset = resetToAutoOffset;
+
 function onOffsetInputChange() {
   const val = parseInt(el.offsetInput.value, 10);
   if (!isNaN(val)) {
@@ -867,6 +886,19 @@ function setupPreviewDurations() {
     updateScrubberTimeDisplay(el.previewVideo.currentTime);
     updatePlayheadPosition();
     updatePreviewZoom();
+
+    // Tự động chuyển đổi âm lượng phòng tập khi chạy từ đoạn chờ sang bài nhạc
+    if (state.isPlaying && state.hasSynced) {
+      const offsetSec = state.currentOffsetMs / 1000;
+      const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
+      if (el.previewVideo.currentTime < offsetSec - 0.05) {
+        el.previewVideo.muted = false;
+        el.previewVideo.volume = 1.0;
+      } else {
+        el.previewVideo.muted = (roomVol === 0);
+        el.previewVideo.volume = roomVol;
+      }
+    }
   };
 
   el.previewVideo.onended = () => {
@@ -1019,6 +1051,20 @@ function startAudioPreview(videoCurrentTime) {
   const offsetSec = state.currentOffsetMs / 1000;
   const gocAudioPosition = videoCurrentTime - offsetSec;
   const musicVol = parseInt(el.musicVolume.value, 10) / 100;
+  const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
+
+  // Nếu đang ở đoạn chờ trước khi vào nhạc: giữ tiếng phòng tập để nghe đếm nhịp/tiếng hô, không bị câm lặng
+  if (gocAudioPosition < -0.05) {
+    if (el.previewVideo) {
+      el.previewVideo.muted = false;
+      el.previewVideo.volume = 1.0;
+    }
+  } else {
+    if (el.previewVideo) {
+      el.previewVideo.muted = (roomVol === 0);
+      el.previewVideo.volume = roomVol;
+    }
+  }
 
   // Case 1: Web Audio Buffer available (high accuracy)
   if (state.bufferGoc) {
