@@ -484,7 +484,7 @@ async def render_video(
     trimStart: Optional[float] = Form(None),
     trimEnd: Optional[float] = Form(None),
     resolutionMode: str = Form("original"),  # "original" | "tiktok_1080p"
-    zoomEnabled: int = Form(1),
+    zoomEnabled: int = Form(0),
     zoomSpeed: int = Form(20),
     zoomRange: int = Form(20),
 ):

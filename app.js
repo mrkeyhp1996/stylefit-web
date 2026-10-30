@@ -29,7 +29,7 @@ const state = {
   trimEndSec: 0,
   resolutionMode: 'tiktok_1080p',
   manualOrientationMode: 'auto',
-  zoomEnabled: true,
+  zoomEnabled: false,
   zoomSpeed: 20,
   zoomRange: 20,
   trimPreviewTimer: null,
@@ -518,13 +518,16 @@ function applyAnalysisResult(r) {
   renderWaveforms();
   setupPreviewDurations();
 
-  // Tự động tua video xem thử đến đúng khoảnh khắc bắt đầu vào nhạc (Triệt tiêu 100% thời gian chờ im lặng)
-  const offSecVal = state.currentOffsetMs / 1000;
-  if (offSecVal > 0.05 && el.previewVideo) {
-    const targetSeek = Math.min(el.previewVideo.duration || state.danceDuration || 60, offSecVal);
+  // Tự động tua video xem thử đến đúng điểm bắt đầu vào bài nhảy (Triệt tiêu 100% thời gian chờ im lặng)
+  const cuePoint = getCuePoint();
+  if (cuePoint > 0.05 && el.previewVideo) {
+    const targetSeek = Math.min(el.previewVideo.duration || state.danceDuration || 60, cuePoint);
     el.previewVideo.currentTime = targetSeek;
     updateScrubberTimeDisplay(targetSeek);
     updatePlayheadPosition();
+    if (el.previewAudioGoc) {
+      el.previewAudioGoc.currentTime = Math.max(0, videoToAudioTime(targetSeek));
+    }
   }
 
   // UNLOCK Preview Player - now safe to play synced video!
@@ -765,11 +768,11 @@ function onOffsetChanged() {
   if (typeof updateTrimSummary === 'function') {
     updateTrimSummary();
   }
-  // If playing, restart preview at current position with new offset
   if (state.isPlaying) {
-    const curTime = el.previewVideo.currentTime;
-    stopAudioPreview();
-    startAudioPreview(curTime);
+    syncAudioWithVideo(true);
+  } else if (el.previewAudioGoc && el.previewVideo) {
+    const targetAudio = videoToAudioTime(el.previewVideo.currentTime);
+    el.previewAudioGoc.currentTime = Math.max(0, targetAudio);
   }
 }
 
@@ -874,18 +877,136 @@ function applyFinalVideoOrientation() {
 // ==========================================
 // 6.1. SYNCHRONIZED PREVIEW PLAYER
 // ==========================================
+// ==========================================
+// 6.1. SYNCHRONIZED PREVIEW PLAYER (MASTER/SLAVE SYNC ENGINE)
+// ==========================================
+let syncRafId = null;
+
+function getCuePoint() {
+  const offSec = (state.currentOffsetMs || 0) / 1000;
+  const isTrimStartActive = el.trimStartToggle && el.trimStartToggle.checked;
+  if (isTrimStartActive && state.trimStartSec > 0.05) {
+    return state.trimStartSec;
+  }
+  if (offSec > 0.05) {
+    return offSec;
+  }
+  return 0.0;
+}
+window.getCuePoint = getCuePoint;
+
+function videoToAudioTime(vTime) {
+  const offSec = (state.currentOffsetMs || 0) / 1000;
+  return vTime - offSec;
+}
+
+function syncAudioWithVideo(forceSnap = false) {
+  if (!el.previewVideo || !el.previewAudioGoc) return;
+  if (!state.isPlaying || el.previewVideo.paused) {
+    if (!el.previewAudioGoc.paused) el.previewAudioGoc.pause();
+    return;
+  }
+
+  const vTime = el.previewVideo.currentTime;
+  const targetAudioTime = videoToAudioTime(vTime);
+  const musicVol = el.musicVolume ? (parseInt(el.musicVolume.value, 10) / 100) : 1.0;
+  const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
+
+  // 1. Đoạn lead-in trước khi vào nhạc: giữ âm thanh camera để nghe đếm nhịp/tiếng phòng
+  if (targetAudioTime < -0.05) {
+    el.previewVideo.muted = false;
+    el.previewVideo.volume = 1.0;
+    if (!el.previewAudioGoc.paused) el.previewAudioGoc.pause();
+    return;
+  }
+
+  // 2. Đoạn đã có nhạc: chuyển volume video về roomVol, mở volume nhạc gốc
+  el.previewVideo.muted = (roomVol === 0);
+  el.previewVideo.volume = roomVol;
+  el.previewAudioGoc.volume = musicVol;
+
+  // Đảm bảo audio element có src
+  if (!el.previewAudioGoc.src && state.urlGocAudio) {
+    el.previewAudioGoc.src = state.urlGocAudio;
+  }
+
+  // 3. Nếu audio đang dừng mà video đang phát, bật audio
+  if (el.previewAudioGoc.paused) {
+    try {
+      el.previewAudioGoc.currentTime = Math.max(0, targetAudioTime);
+      el.previewAudioGoc.playbackRate = 1.0;
+      const p = el.previewAudioGoc.play();
+      if (p) p.catch(() => {});
+    } catch (e) {}
+    return;
+  }
+
+  // 4. Đo độ lệch frame (Drift Detection & Micro-Correction)
+  const aTime = el.previewAudioGoc.currentTime;
+  const drift = aTime - targetAudioTime;
+  const absDrift = Math.abs(drift);
+
+  if (forceSnap || absDrift > 0.08) {
+    // Lệch lớn hơn 80ms (~2 frame): giật chính xác về frame của video
+    try {
+      el.previewAudioGoc.currentTime = Math.max(0, targetAudioTime);
+      el.previewAudioGoc.playbackRate = 1.0;
+    } catch (e) {}
+  } else if (absDrift > 0.02) {
+    // Lệch nhỏ (20ms - 80ms): tinh chỉnh nhẹ playbackRate 2% để kéo về mà tai người không nhận ra
+    el.previewAudioGoc.playbackRate = drift > 0 ? 0.98 : 1.02;
+  } else {
+    if (el.previewAudioGoc.playbackRate !== 1.0) {
+      el.previewAudioGoc.playbackRate = 1.0;
+    }
+  }
+}
+
+function startSyncLoop() {
+  stopSyncLoop();
+  function loop() {
+    if (state.isPlaying && el.previewVideo && !el.previewVideo.paused) {
+      syncAudioWithVideo(false);
+      syncRafId = requestAnimationFrame(loop);
+    }
+  }
+  syncRafId = requestAnimationFrame(loop);
+}
+
+function stopSyncLoop() {
+  if (syncRafId) {
+    cancelAnimationFrame(syncRafId);
+    syncRafId = null;
+  }
+}
+
 function setupPreviewDurations() {
   if (!el.previewVideo) return;
   if (!el.previewVideo.src && state.urlNhayVideo) {
     el.previewVideo.src = state.urlNhayVideo;
+  }
+  if (el.previewAudioGoc && !el.previewAudioGoc.src && state.urlGocAudio) {
+    el.previewAudioGoc.src = state.urlGocAudio;
   }
 
   const updateTimes = () => {
     if (el.previewVideo.duration && !isNaN(el.previewVideo.duration) && isFinite(el.previewVideo.duration)) {
       state.danceDuration = el.previewVideo.duration;
       if (el.durationTimeText) el.durationTimeText.textContent = formatSeconds(el.previewVideo.duration);
-      updateScrubberTimeDisplay(el.previewVideo.currentTime);
       applyVideoOrientation();
+
+      // Nếu video đang ở 0s và đã có cue point vào bài nhảy, tự động đặt trước vào điểm bắt đầu bài nhảy
+      const cue = getCuePoint();
+      if (cue > 0.05 && el.previewVideo.currentTime < 0.05) {
+        el.previewVideo.currentTime = cue;
+        updateScrubberTimeDisplay(cue);
+        updatePlayheadPosition();
+        if (el.previewAudioGoc) {
+          el.previewAudioGoc.currentTime = Math.max(0, videoToAudioTime(cue));
+        }
+      } else {
+        updateScrubberTimeDisplay(el.previewVideo.currentTime);
+      }
     }
   };
 
@@ -897,6 +1018,7 @@ function setupPreviewDurations() {
   el.previewVideo.removeEventListener('canplay', updateTimes);
   el.previewVideo.addEventListener('canplay', updateTimes);
 
+  // Precision playback event listeners
   el.previewVideo.ontimeupdate = () => {
     if (el.currentTimeText) el.currentTimeText.textContent = formatSeconds(el.previewVideo.currentTime);
     if (el.videoScrubber && el.previewVideo.duration && !isNaN(el.previewVideo.duration)) {
@@ -906,17 +1028,43 @@ function setupPreviewDurations() {
     updatePlayheadPosition();
     updatePreviewZoom();
 
-    // Tự động chuyển đổi âm lượng phòng tập khi chạy từ đoạn chờ sang bài nhạc
-    if (state.isPlaying && state.hasSynced) {
-      const offsetSec = state.currentOffsetMs / 1000;
-      const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
-      if (el.previewVideo.currentTime < offsetSec - 0.05) {
-        el.previewVideo.muted = false;
-        el.previewVideo.volume = 1.0;
-      } else {
-        el.previewVideo.muted = (roomVol === 0);
-        el.previewVideo.volume = roomVol;
-      }
+    if (state.isPlaying) {
+      syncAudioWithVideo(false);
+    }
+  };
+
+  el.previewVideo.onwaiting = () => {
+    if (el.previewAudioGoc && !el.previewAudioGoc.paused) {
+      el.previewAudioGoc.pause();
+    }
+  };
+
+  el.previewVideo.onseeking = () => {
+    if (el.previewAudioGoc && !el.previewAudioGoc.paused) {
+      el.previewAudioGoc.pause();
+    }
+  };
+
+  el.previewVideo.onseeked = () => {
+    const targetAudio = videoToAudioTime(el.previewVideo.currentTime);
+    if (el.previewAudioGoc) {
+      el.previewAudioGoc.currentTime = Math.max(0, targetAudio);
+    }
+    if (state.isPlaying) {
+      syncAudioWithVideo(true);
+    }
+  };
+
+  el.previewVideo.onplaying = () => {
+    if (state.isPlaying) {
+      syncAudioWithVideo(true);
+      startSyncLoop();
+    }
+  };
+
+  el.previewVideo.onpause = () => {
+    if (state.isPlaying) {
+      stopPreview();
     }
   };
 
@@ -928,16 +1076,7 @@ function setupPreviewDurations() {
 function onVideoScrubberInput(val) {
   if (!el.previewVideo || !el.previewVideo.duration) return;
   const targetTime = (parseFloat(val) / 100) * el.previewVideo.duration;
-  el.previewVideo.currentTime = targetTime;
-  updateScrubberTimeDisplay(targetTime);
-  updatePlayheadPosition();
-  updatePreviewZoom();
-  if (state.isPlaying) {
-    stopAudioPreview();
-    if (state.hasSynced || state.currentOffsetMs !== 0) {
-      startAudioPreview(targetTime);
-    }
-  }
+  seekPreview(targetTime);
 }
 
 function updateScrubberTimeDisplay(sec) {
@@ -952,18 +1091,7 @@ function updateScrubberTimeDisplay(sec) {
 function stepFrame(deltaSec) {
   if (!el.previewVideo || !el.previewVideo.duration) return;
   const newTime = Math.max(0, Math.min(el.previewVideo.duration, el.previewVideo.currentTime + deltaSec));
-  el.previewVideo.currentTime = newTime;
-  if (el.videoScrubber) {
-    el.videoScrubber.value = (newTime / el.previewVideo.duration) * 100;
-  }
-  updateScrubberTimeDisplay(newTime);
-  updatePlayheadPosition();
-  if (state.isPlaying) {
-    stopAudioPreview();
-    if (state.hasSynced || state.currentOffsetMs !== 0) {
-      startAudioPreview(newTime);
-    }
-  }
+  seekPreview(newTime);
 }
 
 function setBeat1AtCurrentFrame() {
@@ -1005,7 +1133,7 @@ window.stepFrame = stepFrame;
 window.setBeat1AtCurrentFrame = setBeat1AtCurrentFrame;
 
 function updatePlayheadPosition() {
-  if (!el.previewVideo.duration || !state.timeline) return;
+  if (!el.previewVideo || !el.previewVideo.duration || !state.timeline) return;
   const { t0, t1 } = state.timeline;
   const pct = ((el.previewVideo.currentTime - t0) / (t1 - t0)) * 100;
   el.playhead.style.display = 'block';
@@ -1020,131 +1148,97 @@ function togglePlayPreview() {
   }
 }
 
-function startPreview() {
+async function startPreview() {
+  if (state.isPlaying) return;
+  const v = el.previewVideo;
+  if (!v) return;
+
+  // Đảm bảo audio element có src
+  if (el.previewAudioGoc && state.urlGocAudio && !el.previewAudioGoc.src) {
+    el.previewAudioGoc.src = state.urlGocAudio;
+  }
+
+  // Nếu đang ở trước cue point hoặc đã chạy hết clip, tự động đưa về đúng điểm bắt đầu bài nhảy
+  const cue = getCuePoint();
+  if (v.ended || v.currentTime < cue - 0.05) {
+    v.currentTime = cue;
+    updateScrubberTimeDisplay(cue);
+    updatePlayheadPosition();
+    if (el.previewAudioGoc) {
+      el.previewAudioGoc.currentTime = Math.max(0, videoToAudioTime(cue));
+    }
+  }
+
   state.isPlaying = true;
   if (el.playIcon) el.playIcon.textContent = '⏸';
   if (el.playText) el.playText.textContent = 'Tạm Dừng';
   if (el.btnOverlayPlay) el.btnOverlayPlay.style.display = 'none';
 
-  const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
-  if (!state.hasSynced && state.currentOffsetMs === 0) {
-    // Trước khi có offset: mở tiếng video để HLV xem và nghe tiếng phòng tập
-    el.previewVideo.muted = false;
-    el.previewVideo.volume = 1.0;
-  } else {
-    // Đã có offset: phát blend nhạc gốc và tiếng phòng
-    el.previewVideo.muted = (roomVol === 0);
-    el.previewVideo.volume = roomVol;
-    startAudioPreview(el.previewVideo.currentTime);
+  try {
+    await v.play();
+  } catch (e) {
+    console.warn('Video play warning:', e);
+    v.muted = true;
+    try {
+      await v.play();
+    } catch (err) {
+      state.isPlaying = false;
+      return;
+    }
   }
 
-  const playPromise = el.previewVideo.play();
-  if (playPromise !== undefined) {
-    playPromise.catch(e => {
-      console.warn('Video play warning:', e);
-      el.previewVideo.muted = true;
-      el.previewVideo.play().catch(err => console.log('Muted fallback failed:', err));
-    });
-  }
+  syncAudioWithVideo(true);
+  startSyncLoop();
 }
 
 function stopPreview() {
   state.isPlaying = false;
-  el.playIcon.textContent = '▶';
-  el.playText.textContent = 'Nghe Thử Đồng Bộ';
-  el.btnOverlayPlay.style.display = 'flex';
+  if (el.playIcon) el.playIcon.textContent = '▶';
+  if (el.playText) el.playText.textContent = 'Nghe Thử Đồng Bộ';
+  if (el.btnOverlayPlay) el.btnOverlayPlay.style.display = 'flex';
 
-  el.previewVideo.pause();
-  stopAudioPreview();
+  stopSyncLoop();
+  if (el.previewVideo && !el.previewVideo.paused) {
+    el.previewVideo.pause();
+  }
+  if (el.previewAudioGoc && !el.previewAudioGoc.paused) {
+    el.previewAudioGoc.pause();
+  }
 }
 
 function seekPreview(time) {
-  el.previewVideo.currentTime = time;
-  if (state.isPlaying) {
-    stopAudioPreview();
-    startAudioPreview(time);
+  if (!el.previewVideo) return;
+  const t = Math.max(0, Math.min(el.previewVideo.duration || 60, time));
+  el.previewVideo.currentTime = t;
+  if (el.videoScrubber && el.previewVideo.duration) {
+    el.videoScrubber.value = (t / el.previewVideo.duration) * 100;
   }
-}
+  updateScrubberTimeDisplay(t);
+  updatePlayheadPosition();
+  updatePreviewZoom();
 
-function startAudioPreview(videoCurrentTime) {
-  const offsetSec = state.currentOffsetMs / 1000;
-  const gocAudioPosition = videoCurrentTime - offsetSec;
-  const musicVol = parseInt(el.musicVolume.value, 10) / 100;
-  const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
-
-  // Nếu đang ở đoạn chờ trước khi vào nhạc: giữ tiếng phòng tập để nghe đếm nhịp/tiếng hô, không bị câm lặng
-  if (gocAudioPosition < -0.05) {
-    if (el.previewVideo) {
-      el.previewVideo.muted = false;
-      el.previewVideo.volume = 1.0;
-    }
-  } else {
-    if (el.previewVideo) {
-      el.previewVideo.muted = (roomVol === 0);
-      el.previewVideo.volume = roomVol;
-    }
-  }
-
-  // Case 1: Web Audio Buffer available (high accuracy)
-  if (state.bufferGoc) {
-    try {
-      const ctx = state.syncEngine.getAudioContext();
-      if (gocAudioPosition < state.bufferGoc.duration) {
-        state.audioSourceNode = ctx.createBufferSource();
-        state.audioSourceNode.buffer = state.bufferGoc;
-
-        state.audioGainGoc = ctx.createGain();
-        state.audioGainGoc.gain.value = musicVol;
-
-        state.audioSourceNode.connect(state.audioGainGoc);
-        state.audioGainGoc.connect(ctx.destination);
-
-        if (gocAudioPosition >= 0) {
-          state.audioSourceNode.start(0, gocAudioPosition);
-        } else {
-          state.audioSourceNode.start(ctx.currentTime + Math.abs(gocAudioPosition), 0);
-        }
-        return;
-      }
-    } catch (e) {
-      console.warn('WebAudio preview failed, switching to HTML5 audio fallback:', e);
-    }
-  }
-
-  // Case 2: HTML5 Audio fallback (plays original music via el.previewAudioGoc)
-  if (el.previewAudioGoc && state.urlGocAudio) {
-    if (!el.previewAudioGoc.src) el.previewAudioGoc.src = state.urlGocAudio;
-    el.previewAudioGoc.volume = musicVol;
-
-    if (gocAudioPosition >= 0) {
-      el.previewAudioGoc.currentTime = gocAudioPosition;
-      el.previewAudioGoc.play().catch(e => console.log('Audio play error:', e));
-    } else {
-      if (state.previewAudioTimeout) clearTimeout(state.previewAudioTimeout);
-      state.previewAudioTimeout = setTimeout(() => {
-        if (state.isPlaying) {
-          el.previewAudioGoc.currentTime = 0;
-          el.previewAudioGoc.play().catch(e => console.log('Audio play error:', e));
-        }
-      }, Math.abs(gocAudioPosition) * 1000);
-    }
-  }
-}
-
-function stopAudioPreview() {
-  if (state.previewAudioTimeout) {
-    clearTimeout(state.previewAudioTimeout);
-    state.previewAudioTimeout = null;
-  }
-  if (state.audioSourceNode) {
-    try { state.audioSourceNode.stop(); } catch (e) {}
-    state.audioSourceNode.disconnect();
-    state.audioSourceNode = null;
-  }
+  const targetAudio = videoToAudioTime(t);
   if (el.previewAudioGoc) {
-    try { el.previewAudioGoc.pause(); } catch (e) {}
+    el.previewAudioGoc.currentTime = Math.max(0, targetAudio);
+  }
+
+  if (state.isPlaying) {
+    syncAudioWithVideo(true);
   }
 }
+
+function seekToStart() {
+  const cue = getCuePoint();
+  seekPreview(cue);
+  if (state.isPlaying) {
+    syncAudioWithVideo(true);
+  }
+}
+window.seekToStart = seekToStart;
+window.seekPreview = seekPreview;
+window.togglePlayPreview = togglePlayPreview;
+window.startPreview = startPreview;
+window.stopPreview = stopPreview;
 
 function updateAudioVolumes() {
   const musicVol = parseInt(el.musicVolume.value, 10);
@@ -1153,9 +1247,6 @@ function updateAudioVolumes() {
   el.musicVolText.textContent = musicVol + '%';
   el.roomVolText.textContent = roomVol + '%';
 
-  if (state.audioGainGoc) {
-    state.audioGainGoc.gain.value = musicVol / 100;
-  }
   if (el.previewAudioGoc) {
     el.previewAudioGoc.volume = musicVol / 100;
   }
@@ -1388,17 +1479,17 @@ function onZoomParamChange() {
 function resetZoomDefaults() {
   state.zoomSpeed = 20;
   state.zoomRange = 20;
-  state.zoomEnabled = true;
+  state.zoomEnabled = false;
 
-  if (el.zoomToggle) el.zoomToggle.checked = true;
+  if (el.zoomToggle) el.zoomToggle.checked = false;
   if (el.zoomSpeedInput) el.zoomSpeedInput.value = 20;
   if (el.zoomRangeInput) el.zoomRangeInput.value = 20;
   if (el.zoomSpeedVal) el.zoomSpeedVal.textContent = '20';
   if (el.zoomRangeVal) el.zoomRangeVal.textContent = '20';
 
   if (el.zoomBody) {
-    el.zoomBody.style.opacity = '1';
-    el.zoomBody.style.pointerEvents = 'auto';
+    el.zoomBody.style.opacity = '0.35';
+    el.zoomBody.style.pointerEvents = 'none';
   }
   updatePreviewZoom();
 }

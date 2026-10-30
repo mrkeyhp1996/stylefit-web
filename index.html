@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=7.0">
+  <link rel="stylesheet" href="style.css?v=7.1">
 </head>
 <body>
 
@@ -533,8 +533,8 @@
                     <span id="playIcon">▶</span>
                     <span id="playText">Nghe Thử Đồng Bộ</span>
                   </button>
-                  <button class="btn-player secondary" onclick="seekPreview(0)">
-                    <span>⏮ Về đầu</span>
+                  <button class="btn-player secondary" onclick="seekToStart()" title="Về điểm bắt đầu vào bài nhảy (bỏ qua đoạn chờ ban đầu)">
+                    <span>⏮ Về đầu bài</span>
                   </button>
                 </div>
 
@@ -662,12 +662,12 @@
                 <p class="zoom-subtext">Khung hình tự động nhún nhảy thu phóng mượt mà theo từng nhịp beat EDM/Step Dance sống động</p>
               </div>
               <label class="switch-wrap">
-                <input type="checkbox" id="zoomToggle" checked onchange="onZoomToggleChange()">
+                <input type="checkbox" id="zoomToggle" onchange="onZoomToggleChange()">
                 <span class="switch-slider"></span>
               </label>
             </div>
 
-            <div class="zoom-body" id="zoomBody">
+            <div class="zoom-body" id="zoomBody" style="opacity: 0.35; pointer-events: none;">
               <div class="zoom-controls-top">
                 <span class="zoom-hint-text">👁️ Xem trước chuyển động nhấp nhô theo nhịp nhạc trực tiếp trên màn hình bên trên</span>
                 <button type="button" class="btn-zoom-reset" onclick="resetZoomDefaults()">
@@ -1717,7 +1717,7 @@
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=7.0"></script>
+  <script src="app.js?v=7.1"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>
