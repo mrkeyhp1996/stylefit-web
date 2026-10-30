@@ -1673,6 +1673,12 @@ function onExportComplete(downloadUrl, filename) {
   currentDownloadInfo.filename = filename || `StyleFit_Synced_${Date.now()}.mp4`;
   currentDownloadInfo.blob = null;
 
+  // Pre-fetch blob in background for instant 1-tap sharing to CapCut / Share Sheet (iOS Safari requirement)
+  fetch(downloadUrl)
+    .then(r => r.blob())
+    .then(b => { currentDownloadInfo.blob = b; })
+    .catch(e => console.warn('Pre-fetch background blob:', e));
+
   // Stream preview video with Range support
   el.finalVideo.src = downloadUrl;
   el.finalVideo.onloadedmetadata = () => {
@@ -1827,6 +1833,103 @@ async function shareVideo() {
   downloadSyncedVideo();
 }
 
+async function openInCapCut() {
+  if (!currentDownloadInfo.url) return;
+  const btn = document.getElementById('btnCapCut');
+  const btnText = document.getElementById('capcutBtnText');
+  const origText = btnText ? btnText.textContent : 'Mở Sửa Tiếp Bằng CapCut 📱';
+  const filename = currentDownloadInfo.filename || `StyleFit_${Date.now()}.mp4`;
+
+  // Check if Web Share API with files is supported (mobile phones)
+  if (navigator.canShare) {
+    try {
+      let fileToShare = null;
+      if (currentDownloadInfo.blob) {
+        fileToShare = new File([currentDownloadInfo.blob], filename, { type: 'video/mp4' });
+      } else {
+        if (btnText) btnText.textContent = '⏳ Đang nạp video...';
+        const res = await fetch(currentDownloadInfo.url);
+        const blob = await res.blob();
+        currentDownloadInfo.blob = blob;
+        fileToShare = new File([blob], filename, { type: 'video/mp4' });
+        if (btnText) btnText.textContent = origText;
+      }
+
+      if (fileToShare && navigator.canShare({ files: [fileToShare] })) {
+        await navigator.share({
+          files: [fileToShare],
+          title: 'StyleFit - Mở Bằng CapCut',
+          text: 'Chuyển video vào CapCut mở dự án mới sửa tiếp'
+        });
+        return;
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.warn('CapCut share failed:', err);
+      } else {
+        return;
+      }
+    }
+  }
+
+  // Fallback for Desktop / non-share browsers
+  showCapCutDesktopGuide();
+}
+
+function showCapCutDesktopGuide() {
+  // Download video if not already downloaded
+  downloadSyncedVideo();
+
+  // Create friendly guide modal
+  const existingModal = document.getElementById('capcutGuideModal');
+  if (existingModal) existingModal.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'capcutGuideModal';
+  modal.style.cssText = `
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    padding: 16px;
+  `;
+
+  modal.innerHTML = `
+    <div style="background: #141721; border: 1px solid rgba(0,229,255,0.4); border-radius: 18px; max-width: 460px; width: 100%; padding: 24px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+        <h3 style="margin:0; font-size: 1.15rem; color: #00E5FF; display:flex; align-items:center; gap:8px;">
+          <span>🎬</span> Mở Chỉnh Sửa Trong CapCut
+        </h3>
+        <button type="button" onclick="document.getElementById('capcutGuideModal').remove()" style="background:transparent; border:none; color:#888; font-size:1.4rem; cursor:pointer; line-height:1;">✕</button>
+      </div>
+
+      <div style="font-size: 0.92rem; line-height: 1.6; color: #d0d7de; margin-bottom: 20px;">
+        <div style="background: rgba(0,229,255,0.08); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px;">
+          <strong style="color:#fff;">📱 Trên điện thoại (iPhone / Android):</strong><br>
+          Mở website <strong>stylefit.vn</strong> trên Safari hoặc Chrome điện thoại, bấm nút <em>"Mở Sửa Tiếp Bằng CapCut"</em> ➔ Menu chia sẻ điện thoại sẽ hiện ra ➔ Chạm vào <strong>CapCut</strong> để mở dự án mới sửa tiếp ngay!
+        </div>
+
+        <div style="background: rgba(254,116,9,0.08); border-left: 3px solid #FE7409; padding: 10px 14px; border-radius: 6px;">
+          <strong style="color:#fff;">💻 Trên Máy Tính / Laptop:</strong><br>
+          Video đang được tải về thư mục <em>Downloads</em> của bạn. Hãy mở <strong>CapCut PC</strong>, bấm <strong>Dự án mới</strong> rồi kéo thả video vào để thêm chữ & hiệu ứng nhé!
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('capcutGuideModal').remove()" style="background: linear-gradient(135deg, #00E5FF, #0091EA); color: #000; font-weight: bold; padding: 10px 22px; border: none; border-radius: 10px; cursor: pointer;">
+          Đã Hiểu 👍
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+}
+
 function resetAll() {
   stopPreview();
   location.reload();
@@ -1948,6 +2051,7 @@ window.toggleFaq = toggleFaq;
 window.handleLeadSubmit = handleLeadSubmit;
 window.downloadSyncedVideo = downloadSyncedVideo;
 window.shareVideo = shareVideo;
+window.openInCapCut = openInCapCut;
 window.resetAll = resetAll;
 window.onZoomToggleChange = onZoomToggleChange;
 window.onZoomParamChange = onZoomParamChange;

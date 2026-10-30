@@ -229,3 +229,31 @@ def find_offset(dance_path, original_path, sr=SR):
         "dance_peaks": extract_peaks(dance_raw, 500),
         "original_peaks": extract_peaks(orig_raw, 500),
     }
+
+
+def detect_kick_beats(path, sr=SR):
+    """
+    Detect rhythmic kick drum / bass onsets (in seconds) for CapCut-style Beat-Punch Zoom.
+    Uses a bandpass filter (50 - 180 Hz) to isolate strong downbeats without vocal/reverb clutter.
+    """
+    try:
+        y = decode_audio(path, sr=sr)
+        if len(y) < sr * 2:
+            return []
+        sos = signal.butter(3, [50, 180], btype="band", fs=sr, output="sos")
+        bass = signal.sosfiltfilt(sos, y)
+        env = np.abs(bass)
+        hop = 80  # Downsample to 100 fps
+        env_down = env[::hop]
+        if len(env_down) == 0:
+            return []
+        std_val = float(np.std(env_down))
+        if std_val < 1e-6:
+            return []
+        min_dist = int(0.30 * (sr / hop))  # Min distance ~180 BPM
+        peaks, _ = signal.find_peaks(env_down, distance=min_dist, prominence=std_val * 0.75)
+        beat_times = [round(float(p * hop / sr), 3) for p in peaks]
+        return beat_times
+    except Exception as e:
+        print(f"[detect_kick_beats] Warning: {e}")
+        return []

@@ -39,7 +39,8 @@ from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from urllib.parse import quote
 
-from syncfinder import find_offset
+import syncfinder
+from syncfinder import find_offset, detect_kick_beats
 from media_downloader import get_media_info, download_media, cleanup_temp_downloads
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -474,6 +475,71 @@ async def analyze_fast(sessionId: str = Form(...)):
                 pass
 
 
+def build_beat_punch_zoom(goc_path, music_seek, duration, fps, out_w, out_h, zoom_range=20):
+    """
+    Build CapCut-style Beat-Punch Zoom expression for FFmpeg zoompan.
+    Punches on kick drum downbeats with fast attack (50ms) and smooth decay (200ms).
+    Safely limits expression length to fit well below Windows command line limits.
+    """
+    try:
+        beats = syncfinder.detect_kick_beats(goc_path)
+    except Exception as e:
+        print(f"[zoom] detect_kick_beats error: {e}")
+        return None
+
+    if not beats:
+        return None
+
+    dur = duration if (duration is not None and duration > 0) else 300.0
+    seek = float(music_seek)
+    fps_val = float(fps) if fps else 30.0
+
+    # In rendered video timeline, t_out = t_beat - seek
+    frames = []
+    for b in beats:
+        t_out = b - seek
+        if 0.0 <= t_out <= dur:
+            frames.append(int(round(t_out * fps_val)))
+
+    if not frames:
+        return None
+
+    # Thin beats if too dense (min gap: 0.15s) to avoid visual flicker
+    min_gap_f = max(4, int(round(0.15 * fps_val)))
+    spaced_frames = []
+    for f in sorted(set(frames)):
+        if not spaced_frames or (f - spaced_frames[-1]) >= min_gap_f:
+            spaced_frames.append(f)
+
+    # Budget check: keep at most 120 beats to keep command line compact and fast
+    max_beats = 120
+    if len(spaced_frames) > max_beats:
+        downbeats = spaced_frames[::2]
+        if len(downbeats) > max_beats:
+            step = len(downbeats) / float(max_beats)
+            spaced_frames = [downbeats[int(i * step)] for i in range(max_beats)]
+        else:
+            spaced_frames = downbeats
+
+    attack_f = max(1, int(round(0.05 * fps_val)))  # ~50ms attack
+    decay_f = max(2, int(round(0.20 * fps_val)))   # ~200ms cubic-like recoil
+    amp = max(0.05, min(0.35, float(zoom_range) / 100.0))
+
+    terms = []
+    for n in spaced_frames:
+        p_frame = n + attack_f + decay_f
+        rise = f"min(1,max(0,(on-{n})/{attack_f}))"
+        fall = f"min(1,max(0,({p_frame}-on)/{decay_f}))"
+        terms.append(f"{amp:.3f}*{rise}*{fall}")
+
+    z_expr = f"min(1.40,1.0+(" + "+".join(terms) + "))"
+    w = int(out_w) - (int(out_w) % 2)
+    h = int(out_h) - (int(out_h) % 2)
+    vf_zoom = f"zoompan=z='{z_expr}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps_val:g}"
+    print(f"[zoom] Beat-Punch zoompan active: {len(spaced_frames)} beats, amp={amp:.2f}, res={w}x{h}")
+    return vf_zoom
+
+
 @app.post("/api/render")
 async def render_video(
     sessionId: str = Form(...),
@@ -593,18 +659,26 @@ async def render_video(
 
     is_trimmed = (trim_start > 0) or (duration is not None)
 
-    # Check if Dynamic Rhythmic Beat Zoom is enabled (CapCut Pro 💎 Style)
+    # Check if Dynamic Rhythmic Beat Zoom is enabled (CapCut Pro 💎 Beat-Punch Style)
     if bool(zoomEnabled):
-        spd = max(5, min(100, int(zoomSpeed)))
         rng = max(5, min(40, int(zoomRange)))
-
-        # Cycle duration in seconds: at spd=20 -> ~3.3s, at spd=50 -> ~2.25s, at spd=80 -> ~1.2s
-        cycle_sec = max(0.7, 4.0 - (spd * 0.035))
-        freq = 1.0 / cycle_sec
-        amp = (rng / 100.0) / 2.0
-        # Smooth sinusoidal pulse oscillating between 1.0 and 1.0 + (rng/100)
-        z_expr = f"1.0+{amp:.4f}*(1-cos(2*PI*{freq:.4f}*on/{fps}))"
-        vf_zoom = f"zoompan=z='{z_expr}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={out_w}x{out_h}:fps={fps}"
+        vf_zoom = build_beat_punch_zoom(
+            goc_path=goc,
+            music_seek=music_seek,
+            duration=duration or dur_sec,
+            fps=fps,
+            out_w=out_w,
+            out_h=out_h,
+            zoom_range=rng
+        )
+        if not vf_zoom:
+            # Fallback if no kicks detected: smooth sinusoidal pulse
+            spd = max(5, min(100, int(zoomSpeed)))
+            cycle_sec = max(0.7, 4.0 - (spd * 0.035))
+            freq = 1.0 / cycle_sec
+            amp = (rng / 100.0) / 2.0
+            z_expr = f"1.0+{amp:.4f}*(1-cos(2*PI*{freq:.4f}*on/{fps}))"
+            vf_zoom = f"zoompan=z='{z_expr}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={out_w}x{out_h}:fps={fps}"
 
         fc = f"[0:v]{vf_zoom}[v];{fc_audio}"
         video_map = "[v]"

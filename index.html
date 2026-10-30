@@ -650,16 +650,16 @@
             </div>
           </div>
 
-          <!-- Camera Dynamic Zoom Card (Hiệu ứng thu phóng nhỏ chuẩn CapCut Pro) -->
+          <!-- Camera Dynamic Zoom Card (Hiệu ứng Beat-Punch Zoom chuẩn CapCut / TikTok) -->
           <div class="zoom-card" id="zoomCard">
             <div class="zoom-header">
               <div class="zoom-header-left">
                 <div class="zoom-badge-title">
-                  <span class="zoom-diamond-icon">💎</span>
-                  <h4>THU PHÓNG THEO NHỊP NHẠC (RHYTHMIC BEAT ZOOM)</h4>
-                  <span class="badge-vip-capcut">CAPCUT PRO STYLE</span>
+                  <span class="zoom-diamond-icon">⚡</span>
+                  <h4>BEAT-PUNCH ZOOM (GIẬT NẢY THEO NHỊP TRỐNG KICK/DROP)</h4>
+                  <span class="badge-vip-capcut">CAPCUT & TIKTOK STYLE</span>
                 </div>
-                <p class="zoom-subtext">Khung hình tự động nhún nhảy thu phóng mượt mà theo từng nhịp beat EDM/Step Dance sống động</p>
+                <p class="zoom-subtext">Tự động nhận diện nhịp trống Bass/Kick để tạo cú giật nảy 50ms bốc lửa chuẩn điệu nhảy Step Dance & TikTok</p>
               </div>
               <label class="switch-wrap">
                 <input type="checkbox" id="zoomToggle" onchange="onZoomToggleChange()">
@@ -794,10 +794,19 @@
                   <span id="downloadBtnText">Tải Video Về Máy (MP4)</span>
                 </button>
 
+                <button type="button" id="btnCapCut" class="btn-secondary btn-capcut" onclick="openInCapCut()" style="background: linear-gradient(135deg, rgba(0, 229, 255, 0.18) 0%, rgba(254, 116, 9, 0.22) 100%); border: 1px solid rgba(0, 229, 255, 0.5); color: #fff; font-weight: 600;">
+                  <span class="btn-icon">🎬</span>
+                  <span id="capcutBtnText">Mở Sửa Tiếp Bằng CapCut 📱</span>
+                </button>
+
                 <button type="button" id="btnShare" class="btn-secondary btn-share" onclick="shareVideo()">
                   <span class="btn-icon">📱</span>
                   <span>Lưu Vào Thư Viện / Đăng TikTok</span>
                 </button>
+              </div>
+
+              <div id="capcutHintBox" style="margin-top: 10px; text-align: center; font-size: 0.85rem; color: #a0aec0; line-height: 1.4;">
+                💡 <em>Trên điện thoại: Bấm <strong>Mở Sửa Tiếp Bằng CapCut</strong> để chuyển thẳng video vào CapCut mở dự án mới sửa tiếp ngay!</em>
               </div>
 
               <div id="downloadFallbackRow" class="download-fallback-row" style="margin-top:12px;text-align:center;">
@@ -1717,7 +1726,7 @@
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=7.1"></script>
+  <script src="app.js?v=7.2"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>
