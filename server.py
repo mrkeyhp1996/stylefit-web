@@ -4,6 +4,10 @@ import re
 import time
 import uuid
 import shutil
+import math
+import contextvars
+import threading
+import tempfile
 import asyncio
 import subprocess
 from pathlib import Path
@@ -41,6 +45,7 @@ from urllib.parse import quote
 
 import syncfinder
 from syncfinder import find_offset, detect_kick_beats
+from media_audio import select_audio_stream, AudioError
 from media_downloader import get_media_info, download_media, cleanup_temp_downloads
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -54,14 +59,81 @@ BLOCKED_PREFIXES = ("/uploads", "/server.py", "/syncfinder.py", "/.git", "/__pyc
 
 # High-performance encoding (CPU i5 12 threads)
 LOW_PRIORITY = 0
+MEDIA_GATE = asyncio.Semaphore(1)
+UPLOAD_LOCKS = [asyncio.Lock() for _ in range(64)]
+JOBS = {}
+MEDIA_CONTEXT = contextvars.ContextVar("media_context", default={})
+
+
+async def run_analysis(dance, original):
+    async with MEDIA_GATE:
+        return await asyncio.to_thread(find_offset, dance, original)
+
+
+def start_job(work, session_id):
+    now = time.time()
+    for key, value in list(JOBS.items()):
+        if value["status"] != "running" and now - value["created"] > KEEP_SECONDS:
+            JOBS.pop(key, None)
+    if len(JOBS) >= 128:
+        work.close()
+        raise HTTPException(503, "Máy chủ đang bận. Hãy thử lại sau.")
+    job_id = uuid.uuid4().hex
+    job = {
+        "status": "running",
+        "created": now,
+        "sessionId": session_id,
+        "progress": 0,
+        "etaSec": None,
+    }
+    JOBS[job_id] = job
+
+    async def execute():
+        token = MEDIA_CONTEXT.set({"job": job, "job_id": job_id})
+        try:
+            job["result"] = await work
+            job["status"] = "done"
+            job["progress"] = 100
+            job["etaSec"] = 0
+        except Exception as exc:
+            job["detail"] = exc.detail if isinstance(exc, HTTPException) else "Không xử lý được tệp. Hãy kiểm tra và thử lại."
+            job["status"] = "error"
+        finally:
+            try:
+                MEDIA_CONTEXT.reset(token)
+            except Exception:
+                pass
+    job["task"] = asyncio.create_task(execute())
+    return {"jobId": job_id, "status": "running", "progress": 0}
+
 
 app = FastAPI(title="StyleFit Music Sync Engine")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
+@app.on_event("startup")
+async def start_maintenance():
+    async def maintain():
+        while True:
+            await asyncio.sleep(600)
+            await asyncio.to_thread(cleanup_old_files)
+    app.state.maintenance = asyncio.create_task(maintain())
+
+
+@app.on_event("shutdown")
+async def stop_maintenance():
+    app.state.maintenance.cancel()
+    for job in JOBS.values():
+        if job["status"] == "running":
+            job["task"].cancel()
+
+
 @app.middleware("http")
 async def block_private_paths(request: Request, call_next):
-    if request.url.path.startswith(BLOCKED_PREFIXES):
+    if (request.url.path.lower().startswith(BLOCKED_PREFIXES) or
+        any(part.startswith(".") for part in request.url.path.split("/") if part) or
+        request.url.path.lower().endswith((".py", ".log", ".bat", ".md")) or
+        request.url.path.lower() in ("/leads.json",)) :
         return JSONResponse({"detail": "Not found"}, status_code=404)
     return await call_next(request)
 
@@ -70,7 +142,7 @@ async def block_private_paths(request: Request, call_next):
 async def add_no_cache_headers(request: Request, call_next):
     response = await call_next(request)
     p = request.url.path
-    if p.startswith("/api") or p.endswith((".js", ".css", ".html")) or p == "/":
+    if p.startswith("/api") or p.endswith((".js", ".mjs", ".css", ".html")) or p == "/":
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -79,9 +151,16 @@ async def add_no_cache_headers(request: Request, call_next):
 
 def cleanup_old_files():
     now = time.time()
+    active_sessions = {job["sessionId"] for job in list(JOBS.values()) if job["status"] == "running"}
     for d in (UPLOADS_DIR, EXPORTS_DIR):
         for p in d.iterdir():
             try:
+                if p.name == ".leases":
+                    continue
+                if p.name in active_sessions:
+                    continue
+                if studio_keep_until(p) > now:
+                    continue
                 if now - p.stat().st_mtime > KEEP_SECONDS:
                     shutil.rmtree(p) if p.is_dir() else p.unlink()
             except Exception:
@@ -93,13 +172,62 @@ def cleanup_old_files():
 
 
 def run_ffmpeg(args):
-    cmd = ["ffmpeg", "-y", "-threads", "0", "-v", "error"] + args
-    print("FFMPEG:", " ".join(cmd))
+    """Bounded FFmpeg worker with full CPU utilization (threads 0) and real-time progress reporting."""
+    # Use -threads 0 to unlock all 12 threads of Intel i5-11260H
+    cmd = ["ffmpeg", "-y", "-threads", "0", "-v", "error",
+           "-progress", "pipe:1", "-nostats"] + args
+    job = MEDIA_CONTEXT.get().get("job")
+    total = None
+    for i, value in enumerate(args[:-1]):
+        if value == "-t":
+            try:
+                total = float(args[i + 1])
+            except (ValueError, TypeError):
+                pass
     t0 = time.time()
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("FFmpeg error:", res.stderr)
-        raise HTTPException(status_code=500, detail="Lỗi xử lý video: " + res.stderr[-300:])
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors, text=True,
+                                   encoding="utf-8", errors="replace")
+        watchdog = threading.Timer(1800, process.kill)
+        watchdog.start()
+        last_emit = 0.0
+        try:
+            for line in process.stdout:
+                key, _, value = line.strip().partition("=")
+                if total and total > 0 and key in ("out_time_us", "out_time_ms"):
+                    try:
+                        # In FFmpeg, out_time_us and out_time_ms are in microseconds
+                        sec_done = float(value) / 1e6
+                        pct = int(min(99, max(1, (sec_done / total) * 100)))
+                        eta = max(0, int(total - sec_done))
+                        now_ts = time.time()
+                        if job is not None and (pct != job.get("progress") or now_ts - last_emit >= 0.4):
+                            job["progress"] = pct
+                            job["etaSec"] = eta
+                            last_emit = now_ts
+                    except (ValueError, OSError):
+                        pass
+                elif key == "progress" and value == "end":
+                    if job is not None:
+                        job["progress"] = 100
+                        job["etaSec"] = 0
+            process.wait()
+        finally:
+            watchdog.cancel()
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
+        if process.returncode != 0:
+            errors.seek(0)
+            err_text = errors.read()
+            if isinstance(err_text, bytes):
+                err_text = err_text.decode("utf-8", errors="replace")
+            print("FFmpeg failed:", err_text[-2000:])
+            raise HTTPException(422, "Không xử lý được video. Kiểm tra định dạng, âm thanh và vùng cắt rồi thử lại.")
+    if job is not None:
+        job["progress"] = 100
+        job["etaSec"] = 0
     return time.time() - t0
 
 
@@ -109,7 +237,7 @@ import json
 def probe_video(path: Path):
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "format=duration:stream=width,height,r_frame_rate,duration:stream_side_data=rotation:stream_tags=rotate",
+        "-show_entries", "format=duration:stream=width,height,r_frame_rate,duration,color_transfer:stream_side_data=rotation:stream_tags=rotate",
         "-of", "json", str(path)
     ]
     try:
@@ -152,7 +280,7 @@ def probe_video(path: Path):
             label = f"Full HD 1080p ({w}x{h}) · {fps}fps"
         else:
             label = f"HD 720p ({w}x{h}) · {fps}fps"
-        return {"width": w, "height": h, "fps": fps, "duration": dur, "is4k": is_4k, "is1080p": is_1080p, "label": label}
+        return {"width": w, "height": h, "fps": fps, "duration": dur, "is4k": is_4k, "is1080p": is_1080p, "label": label, "colorTransfer": st.get("color_transfer", "unknown")}
     except Exception:
         return {"width": 1080, "height": 1920, "fps": 30, "duration": 60.0, "is4k": False, "is1080p": True, "label": "Full HD 1080p"}
 
@@ -161,6 +289,44 @@ async def save_upload(up: UploadFile, dest: Path):
     with open(dest, "wb") as f:
         while chunk := await up.read(1024 * 1024):
             f.write(chunk)
+
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "version": "studio-2026.11.04-v2", "runningJobs":
+            sum(job["status"] == "running" for job in JOBS.values()) + studio_active_count()}
+
+
+@app.get("/api/preview_audio/{sid}")
+async def preview_audio(sid: str):
+    if not sid.isalnum():
+        raise HTTPException(400, "Phiên không hợp lệ.")
+    sdir = UPLOADS_DIR / sid
+    source = next(iter(sdir.glob("goc.*")), None)
+    if not source:
+        raise HTTPException(404, "Phiên đã hết hạn.")
+    sdir.touch()
+    dest = sdir / "preview.m4a"
+    async with UPLOAD_LOCKS[hash(sid) % len(UPLOAD_LOCKS)]:
+        if not dest.exists():
+            try:
+                track = await asyncio.to_thread(select_audio_stream, source)
+                async with MEDIA_GATE:
+                    await asyncio.to_thread(run_ffmpeg, ["-i", str(source), "-map", f"0:{track}",
+                        "-vn", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                        "-f", "ipod", str(sdir / "preview.building")])
+                (sdir / "preview.building").replace(dest)
+            except AudioError as exc:
+                raise HTTPException(422, str(exc))
+    return FileResponse(dest, media_type="audio/mp4")
+
+
+@app.get("/api/jobs/{job_id}")
+async def job_status(job_id: str):
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "Tác vụ đã hết hạn. Hãy thử lại.")
+    return {k: v for k, v in job.items() if k != "task"}
 
 
 @app.get("/api/upload_status")
@@ -172,6 +338,7 @@ async def upload_status(sessionId: str, fileType: str):
     if not sdir.exists():
         return {"completed": False, "uploadedChunks": []}
     
+    sdir.touch()
     # Check if final file already assembled
     for f in sdir.glob(f"{fileType}.*"):
         if f.is_file():
@@ -208,81 +375,99 @@ async def upload_chunk(
     if fileType not in ("goc", "nhay"):
         raise HTTPException(status_code=400, detail="fileType không hợp lệ")
 
-    sdir = UPLOADS_DIR / sessionId
-    sdir.mkdir(parents=True, exist_ok=True)
+    if not 1 <= totalChunks <= 1024 or not 0 <= chunkIndex < totalChunks:
+        raise HTTPException(400, "Chỉ số lát cắt không hợp lệ (tối đa 1024 lát).")
+    if shutil.disk_usage(UPLOADS_DIR).free < 512 * 1024 * 1024:
+        raise HTTPException(507, "Máy chủ gần hết dung lượng. Hãy thử lại sau.")
+    async with UPLOAD_LOCKS[hash(sessionId) % len(UPLOAD_LOCKS)]:
+        sdir = UPLOADS_DIR / sessionId
+        sdir.mkdir(parents=True, exist_ok=True)
+        sdir.touch()
 
-    # If final assembled file already exists, return completed immediately
-    for f in sdir.glob(f"{fileType}.*"):
-        if f.is_file():
-            return {
-                "ok": True,
-                "done": True,
-                "fileType": fileType,
-                "chunkIndex": chunkIndex,
-                "totalChunks": totalChunks,
-                "size": f.stat().st_size
-            }
+        # If final assembled file already exists, return completed immediately
+        for f in sdir.glob(f"{fileType}.*"):
+            if f.is_file():
+                return {
+                    "ok": True,
+                    "done": True,
+                    "fileType": fileType,
+                    "chunkIndex": chunkIndex,
+                    "totalChunks": totalChunks,
+                    "size": f.stat().st_size
+                }
 
-    chunks_dir = sdir / f"chunks_{fileType}"
-    chunks_dir.mkdir(parents=True, exist_ok=True)
+        chunks_dir = sdir / f"chunks_{fileType}"
+        chunks_dir.mkdir(parents=True, exist_ok=True)
 
-    part_file = chunks_dir / f"{chunkIndex:05d}.part"
-    with open(part_file, "wb") as f:
-        while content := await chunk.read(1024 * 1024):
-            f.write(content)
+        part_file = chunks_dir / f"{chunkIndex:05d}.part"
+        incoming = chunks_dir / f"{chunkIndex:05d}.incoming"
+        received = 0
+        with open(incoming, "wb") as f:
+            while content := await chunk.read(1024 * 1024):
+                received += len(content)
+                if received > 8 * 1024 * 1024:
+                    raise HTTPException(413, "Lát cắt vượt quá 8 MB.")
+                f.write(content)
 
-    parts = sorted(list(chunks_dir.glob("*.part")))
-    if len(parts) == totalChunks:
-        ext = Path(fileName).suffix or (".mp3" if fileType == "goc" else ".mp4")
-        if ext.lower() not in [".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".webm"]:
-            ext = ".mp4" if fileType == "nhay" else ".mp3"
-        dest_file = sdir / f"{fileType}{ext}"
+        if received == 0:
+            raise HTTPException(400, "Lát cắt rỗng.")
+        incoming.replace(part_file)
 
-        if not dest_file.exists():
-            def _assemble():
-                if dest_file.exists():
-                    return
-                with open(dest_file, "wb") as outfile:
-                    for p in parts:
-                        if p.exists():
-                            with open(p, "rb") as infile:
-                                shutil.copyfileobj(infile, outfile)
-                shutil.rmtree(chunks_dir, ignore_errors=True)
+        parts = sorted(list(chunks_dir.glob("*.part")))
+        if {int(p.stem) for p in parts} == set(range(totalChunks)):
+            if shutil.disk_usage(sdir).free < sum(p.stat().st_size for p in parts) + 512 * 1024 * 1024:
+                raise HTTPException(507, "Chưa đủ dung lượng để ghép tệp an toàn. Các lát cắt vẫn được giữ để thử tiếp.")
+            ext = Path(fileName).suffix or (".mp3" if fileType == "goc" else ".mp4")
+            if ext.lower() not in [".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".webm"]:
+                ext = ".mp4" if fileType == "nhay" else ".mp3"
+            dest_file = sdir / f"{fileType}{ext}"
 
-            await asyncio.to_thread(_assemble)
+            if not dest_file.exists():
+                def _assemble():
+                    if dest_file.exists():
+                        return
+                    assembling = sdir / f"assembling_{fileType}.tmp"
+                    with open(assembling, "wb") as outfile:
+                        for p in parts:
+                            if p.exists():
+                                with open(p, "rb") as infile:
+                                    shutil.copyfileobj(infile, outfile)
+                    assembling.replace(dest_file)
+                    shutil.rmtree(chunks_dir, ignore_errors=True)
 
-        if dest_file.exists():
-            return {
-                "ok": True,
-                "done": True,
-                "fileType": fileType,
-                "chunkIndex": chunkIndex,
-                "totalChunks": totalChunks,
-                "size": dest_file.stat().st_size
-            }
+                await asyncio.to_thread(_assemble)
 
-    return {
-        "ok": True,
-        "done": False,
-        "fileType": fileType,
-        "chunkIndex": chunkIndex,
-        "totalChunks": totalChunks
-    }
+            if dest_file.exists():
+                return {
+                    "ok": True,
+                    "done": True,
+                    "fileType": fileType,
+                    "chunkIndex": chunkIndex,
+                    "totalChunks": totalChunks,
+                    "size": dest_file.stat().st_size
+                }
+
+        return {
+            "ok": True,
+            "done": False,
+            "fileType": fileType,
+            "chunkIndex": chunkIndex,
+            "totalChunks": totalChunks
+        }
 
 
 @app.post("/api/analyze")
 async def analyze(
     sessionId: Optional[str] = Form(None),
     fileGoc: Optional[UploadFile] = File(None),
-    fileNhay: Optional[UploadFile] = File(None)
+    fileNhay: Optional[UploadFile] = File(None),
+    background: bool = Form(False)
 ):
     """
     Analyze dance and music audio offset.
     Supports either pre-uploaded chunks (via sessionId) or direct files (<15MB).
     Returns offset, drift, video metadata, and 500 visual waveform peaks.
     """
-    asyncio.create_task(asyncio.to_thread(cleanup_old_files))
-
     if sessionId and sessionId.isalnum():
         sid = sessionId
         sdir = UPLOADS_DIR / sid
@@ -305,8 +490,12 @@ async def analyze(
     else:
         raise HTTPException(status_code=400, detail="Vui lòng cung cấp file hoặc sessionId hợp lệ.")
 
+    sdir.touch()  # Renew lease before any cleanup or queued work.
+    if background:
+        return start_job(analyze(sessionId=sid, fileGoc=None, fileNhay=None, background=False), sid)
+
     try:
-        r = await asyncio.to_thread(find_offset, nhay_path, goc_path)
+        r = await run_analysis(nhay_path, goc_path)
     except Exception as e:
         raise HTTPException(status_code=422, detail=str(e))
 
@@ -314,12 +503,17 @@ async def analyze(
 
     return {
         "sessionId": sid,
+        "previewAudioUrl": f"/api/preview_audio/{sid}",
         "offsetMs": r["offset_ms"],
         "rawOffsetMs": r.get("raw_offset_ms"),
         "confidenceLevel": r["confidence_level"],
         "confidenceRatio": r["confidence_ratio"],
         "isHeadphones": r.get("is_headphones", False),
         "driftMs": r["drift_ms"],
+        "checkpoints": r.get("checkpoints", []),
+        "consistencyMs": r.get("consistencyMs"),
+        "needsReview": r.get("needs_review", True),
+        "candidates": r.get("candidates", []),
         "danceDuration": r["dance_duration"],
         "originalDuration": r["original_duration"],
         "dancePeaks": r.get("dance_peaks"),
@@ -328,151 +522,19 @@ async def analyze(
     }
 
 
-def assemble_smart_partial(parts, dest_path):
-    """
-    Assembles a partial MP4 file from head parts and optional tail part (where moov atom resides).
-    If moov atom is in tail, shifts stco/co64 entries by moov_size so FFmpeg can decode audio seamlessly!
-    """
-    head_parts = [p for p in parts if int(p.stem) < 5]
-    tail_parts = [p for p in parts if int(p.stem) >= 5]
-    tail_p = tail_parts[-1] if tail_parts else None
-
-    head_bytes = bytearray()
-    for p in head_parts:
-        if p.exists():
-            with open(p, "rb") as f:
-                head_bytes.extend(f.read())
-
-    if tail_p and tail_p.exists():
-        with open(tail_p, "rb") as f:
-            tail_bytes = f.read()
-
-        moov_idx = tail_bytes.rfind(b"moov")
-        if moov_idx >= 4:
-            moov_start = moov_idx - 4
-            moov_size = int.from_bytes(tail_bytes[moov_start:moov_start+4], "big")
-            moov_bytes = tail_bytes[moov_start:moov_start+moov_size]
-
-            if len(moov_bytes) >= 8 and len(head_bytes) >= 16:
-                ftyp_size = int.from_bytes(head_bytes[0:4], "big")
-                offset = ftyp_size
-                if len(head_bytes) > offset + 8 and head_bytes[offset+4:offset+8] == b"wide":
-                    offset += int.from_bytes(head_bytes[offset:offset+4], "big")
-
-                shift = moov_size
-                moov_arr = bytearray(moov_bytes)
-
-                # Adjust 32-bit chunk offsets (stco)
-                p_idx = 0
-                while True:
-                    pos = moov_arr.find(b"stco", p_idx)
-                    if pos == -1:
-                        break
-                    entry_count = int.from_bytes(moov_arr[pos+8:pos+12], "big")
-                    for i in range(entry_count):
-                        e_pos = pos + 12 + i * 4
-                        if e_pos + 4 <= len(moov_arr):
-                            old_val = int.from_bytes(moov_arr[e_pos:e_pos+4], "big")
-                            moov_arr[e_pos:e_pos+4] = (old_val + shift).to_bytes(4, "big")
-                    p_idx = pos + 4
-
-                # Adjust 64-bit chunk offsets (co64)
-                p_idx = 0
-                while True:
-                    pos = moov_arr.find(b"co64", p_idx)
-                    if pos == -1:
-                        break
-                    entry_count = int.from_bytes(moov_arr[pos+8:pos+12], "big")
-                    for i in range(entry_count):
-                        e_pos = pos + 12 + i * 8
-                        if e_pos + 8 <= len(moov_arr):
-                            old_val = int.from_bytes(moov_arr[e_pos:e_pos+8], "big")
-                            moov_arr[e_pos:e_pos+8] = (old_val + shift).to_bytes(8, "big")
-                    p_idx = pos + 4
-
-                faststart_data = head_bytes[:offset] + moov_arr + head_bytes[offset:]
-                with open(dest_path, "wb") as f:
-                    f.write(faststart_data)
-                return
-
-    with open(dest_path, "wb") as f:
-        f.write(head_bytes)
-
-
 @app.post("/api/analyze_fast")
 async def analyze_fast(sessionId: str = Form(...)):
-    """
-    Fast Sync: Analyzes offset using the first 15MB (up to 5 chunks) of the dance video + tail chunk (moov).
-    Returns offset in 0.3-0.5s so user can enter Studio and hear preview immediately,
-    while remaining chunks upload in background.
-    """
+    """Compatibility endpoint: do not byte-patch incomplete MOV/MP4 containers."""
     if not sessionId.isalnum():
-        raise HTTPException(status_code=400, detail="sessionId không hợp lệ")
-
+        raise HTTPException(400, "sessionId không hợp lệ")
     sdir = UPLOADS_DIR / sessionId
     if not sdir.exists():
-        raise HTTPException(status_code=404, detail="Phiên làm việc không tồn tại")
-
-    goc_path = next(iter(sdir.glob("goc.*")), None)
-    if not goc_path:
-        raise HTTPException(status_code=400, detail="Chưa nhận được file nhạc gốc")
-
-    # If full assembled file already exists
-    nhay_path = next(iter(sdir.glob("nhay.*")), None)
-    if nhay_path and nhay_path.is_file():
-        r = await asyncio.to_thread(find_offset, nhay_path, goc_path)
-        video_meta = await asyncio.to_thread(probe_video, nhay_path)
-        return {
-            "ok": True,
-            "fastSync": False,
-            "sessionId": sessionId,
-            "offsetMs": r["offset_ms"],
-            "rawOffsetMs": r.get("raw_offset_ms"),
-            "confidenceLevel": r["confidence_level"],
-            "confidenceRatio": r["confidence_ratio"],
-            "isHeadphones": r.get("is_headphones", False),
-            "dancePeaks": r.get("dance_peaks"),
-            "originalPeaks": r.get("original_peaks"),
-            "videoMeta": video_meta,
-        }
-
-    chunks_dir = sdir / "chunks_nhay"
-    if not chunks_dir.exists():
-        raise HTTPException(status_code=400, detail="Chưa có dữ liệu video")
-
-    parts = sorted(list(chunks_dir.glob("*.part")))
-    if len(parts) == 0:
-        raise HTTPException(status_code=400, detail="Chưa có lát cắt video")
-
-    temp_head = sdir / "temp_head.mov"
-    await asyncio.to_thread(assemble_smart_partial, parts, temp_head)
-
-    try:
-        r = await asyncio.to_thread(find_offset, temp_head, goc_path)
-        video_meta = await asyncio.to_thread(probe_video, temp_head)
-        return {
-            "ok": True,
-            "fastSync": True,
-            "sessionId": sessionId,
-            "offsetMs": r["offset_ms"],
-            "rawOffsetMs": r.get("raw_offset_ms"),
-            "confidenceLevel": r["confidence_level"],
-            "confidenceRatio": r["confidence_ratio"],
-            "isHeadphones": r.get("is_headphones", False),
-            "dancePeaks": r.get("dance_peaks"),
-            "originalPeaks": r.get("original_peaks"),
-            "videoMeta": video_meta,
-        }
-    except Exception as e:
-        err_msg = str(e).encode('ascii', errors='replace').decode('ascii')
-        print(f"Fast sync fallback needed: {err_msg}")
-        return {"ok": False, "fallbackNeeded": True, "detail": err_msg}
-    finally:
-        if temp_head.exists():
-            try:
-                temp_head.unlink()
-            except Exception:
-                pass
+        raise HTTPException(404, "Phiên làm việc không tồn tại")
+    if not any(sdir.glob("nhay.*")) or not any(sdir.glob("goc.*")):
+        return {"ok": False, "fallbackNeeded": True,
+                "detail": "Hãy chờ tải đủ video để phân tích chính xác."}
+    result = await analyze(sessionId, None, None, False)
+    return {"ok": True, "fastSync": False, **result}
 
 
 def build_beat_punch_zoom(goc_path, music_seek, duration, fps, out_w, out_h, zoom_range=20):
@@ -553,6 +615,7 @@ async def render_video(
     zoomEnabled: int = Form(0),
     zoomSpeed: int = Form(20),
     zoomRange: int = Form(20),
+    background: bool = Form(False),
 ):
     """
     Render synced video with optional lead-in & outro trim, resolution mode, and dynamic slow zoom.
@@ -566,6 +629,12 @@ async def render_video(
     """
     if not sessionId.isalnum():
         raise HTTPException(status_code=400, detail="sessionId không hợp lệ")
+    if background:
+        return start_job(render_video(sessionId, offsetMs, musicVol, roomVol, trimLeadIn, trimStart, trimEnd, resolutionMode, zoomEnabled, zoomSpeed, zoomRange, False), sessionId)
+    if resolutionMode not in ("original", "tiktok_1080p"):
+        raise HTTPException(400, "Chế độ xuất không hợp lệ.")
+    if any(v is not None and not math.isfinite(v) for v in (trimStart, trimEnd)):
+        raise HTTPException(400, "Vùng cắt không hợp lệ.")
     sdir = UPLOADS_DIR / sessionId
 
     # Wait briefly if chunk assembly is completing
@@ -582,10 +651,18 @@ async def render_video(
     if not goc or not nhay:
         raise HTTPException(status_code=404, detail="Phiên làm việc đã hết hạn hoặc file đã bị xóa. Hãy quay lại bước 1 và chọn lại video.")
 
+    try:
+        music_track = await asyncio.to_thread(select_audio_stream, goc)
+        room_track = await asyncio.to_thread(select_audio_stream, nhay) if roomVol > 0 else None
+    except AudioError as exc:
+        raise HTTPException(422, str(exc))
+    vmeta = await asyncio.to_thread(probe_video, nhay)
+    video_duration = vmeta["duration"]
+    sdir.touch()
     off = offsetMs / 1000.0
     vm = max(0, min(150, musicVol)) / 100.0
     vr = max(0, min(100, roomVol)) / 100.0
-    out_name = f"StyleFit_Synced_{sessionId}_{int(time.time())}.mp4"
+    out_name = f"StyleFit_Synced_{sessionId}_{uuid.uuid4().hex[:10]}.mp4"
     out_path = EXPORTS_DIR / out_name
 
     # Determine start cut (in dance video timeline)
@@ -597,8 +674,10 @@ async def render_video(
         trim_start = 0.0
 
     # Determine end cut & duration
-    trim_end = float(trimEnd) if trimEnd is not None and float(trimEnd) > trim_start else None
-    duration = (trim_end - trim_start) if trim_end is not None else None
+    trim_end = min(float(trimEnd), video_duration) if trimEnd is not None else video_duration
+    if trim_start >= trim_end or trim_start < 0:
+        raise HTTPException(400, "Điểm kết thúc phải sau điểm bắt đầu và nằm trong video.")
+    duration = trim_end - trim_start
 
     # Audio alignment math:
     # In uncut dance video, original music position is (t - off).
@@ -620,24 +699,22 @@ async def render_video(
         if duration is not None:
             args += ["-t", f"{duration:.3f}"]
         args += ["-i", str(goc)]
-        music_chain = f"[1:a]volume={vm}"
+        music_chain = f"[1:{music_track}]asetpts=PTS-STARTPTS,volume={vm}"
     else:
         delay_ms = int(round(abs(music_seek) * 1000))
         if duration is not None:
             args += ["-t", f"{duration:.3f}"]
         args += ["-i", str(goc)]
-        music_chain = f"[1:a]adelay={delay_ms}|{delay_ms},volume={vm}"
+        music_chain = f"[1:{music_track}]asetpts=PTS-STARTPTS,adelay={delay_ms}:all=1,volume={vm}"
 
     # Audio mixing filter
     if vr > 0:
-        fc_audio = (f"{music_chain}[m];[0:a]volume={vr}[r];"
-                    f"[m][r]amix=inputs=2:duration=first:normalize=0[a]")
-    elif music_seek < -0.05:
-        # If user kept uncut lead-in with roomVol=0, keep natural room audio during lead-in so video is never mute
-        fc_audio = (f"{music_chain}[m];[0:a]volume=1.0[r];"
+        fc_audio = (f"{music_chain}[m];[0:{room_track}]asetpts=PTS-STARTPTS,volume={vr}[r];"
                     f"[m][r]amix=inputs=2:duration=first:normalize=0[a]")
     else:
         fc_audio = f"{music_chain}[a]"
+    # Pad short songs with silence; never extend or truncate the video to music length.
+    fc_audio += ";[a]apad,alimiter=limit=0.98:level=0:latency=1[aout]"
 
     # Video filters & encoding
     vmeta = await asyncio.to_thread(probe_video, nhay)
@@ -657,7 +734,7 @@ async def render_video(
     else:
         out_w, out_h = (w, h) if w > 0 and h > 0 else (1080, 1920)
 
-    is_trimmed = (trim_start > 0) or (duration is not None)
+    is_trimmed = (trim_start > 0) or (trimEnd is not None)
 
     # Check if Dynamic Rhythmic Beat Zoom is enabled (CapCut Pro 💎 Beat-Punch Style)
     if bool(zoomEnabled):
@@ -699,12 +776,36 @@ async def render_video(
         else:
             video_opts = ["-c:v", "copy"]
 
-    args += ["-filter_complex", fc, "-map", video_map, "-map", "[a]"] + video_opts
+    if MEDIA_CONTEXT.get().get("compatibility") and not MEDIA_CONTEXT.get().get("preview"):
+        scale = f"scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        tone = ""
+        if vmeta.get("colorTransfer") in ("arib-std-b67", "smpte2084"):
+            tone = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,"
+        source_map = "[v]" if video_map == "[v]" else "[0:v:0]"
+        fc += f";{source_map}{scale},{tone}format=yuv420p[compatv]"
+        video_map = "[compatv]"
+        video_opts = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+
+    if MEDIA_CONTEXT.get().get("preview"):
+        # Apply scale after zoom when enabled; otherwise after the original video stream.
+        scale = "fps=30,scale=w=720:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        tone = ""
+        if vmeta.get("colorTransfer") in ("arib-std-b67", "smpte2084"):
+            tone = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,"
+        if video_map == "[v]":
+            fc += f";[v]{scale},{tone}format=yuv420p[previewv]"
+        else:
+            fc += f";[0:v:0]{scale},{tone}format=yuv420p[previewv]"
+        video_map = "[previewv]"
+        video_opts = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p"]
+
+    args += ["-filter_complex", fc, "-map", video_map, "-map", "[aout]"] + video_opts + ["-threads", "0"]
     if duration is not None:
         args += ["-t", f"{duration:.3f}"]
     args += ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out_path)]
 
-    dur = await asyncio.to_thread(run_ffmpeg, args)
+    async with MEDIA_GATE:
+        dur = await asyncio.to_thread(run_ffmpeg, args)
     return {
         "ok": True,
         "renderTimeSec": round(dur, 2),
@@ -765,7 +866,7 @@ async def register_lead(request: Request):
 
 
 @app.get("/exports/{filename}")
-async def get_export(filename: str, download: Optional[bool] = False):
+async def get_export(filename: str, download: Optional[bool] = False, name: Optional[str] = None):
     """
     Download or stream rendered video with byte-range and Content-Disposition support.
     download=True sends attachment header to prevent browser aborts on mobile / Cloudflare tunnel.
@@ -779,8 +880,8 @@ async def get_export(filename: str, download: Optional[bool] = False):
     disp = "attachment" if download else "inline"
     return FileResponse(
         path=str(file_path),
-        filename=filename if download else None,
-        media_type="video/mp4",
+        filename=safe_download_name(name or filename) if download else None,
+        media_type="application/zip" if filename.endswith(".zip") else "video/mp4",
         content_disposition_type=disp,
         headers={
             "Accept-Ranges": "bytes",
@@ -959,6 +1060,9 @@ async def api_drop_file(filename: str):
         raise HTTPException(status_code=404, detail="File không tồn tại")
     return FileResponse(path=str(file_path), filename=safe_name, media_type="application/octet-stream")
 
+
+from studio_api import install_studio, studio_keep_until, safe_download_name, studio_active_count
+install_studio(app, globals())
 
 app.mount("/exports", StaticFiles(directory=str(EXPORTS_DIR)), name="exports")
 app.mount("/", StaticFiles(directory=str(BASE_DIR), html=True), name="static")

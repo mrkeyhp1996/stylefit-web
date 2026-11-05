@@ -35,6 +35,11 @@ const state = {
   trimPreviewTimer: null,
   previewAudioTimeout: null,
   backgroundUploadPromise: null,
+  hasSynced: false,
+  isAnalyzing: false,
+  isExporting: false,
+  isHeadphonesMode: false,
+  analysisGeneration: 0,
   backgroundUploadDone: false
 };
 
@@ -226,6 +231,20 @@ function formatSeconds(secs) {
 }
 
 async function handleFileSelect(type, file) {
+  if (state.isAnalyzing || state.isExporting) {
+    alert('Đang xử lý tệp. Hãy chờ hoàn tất trước khi đổi tệp.');
+    return;
+  }
+  stopPreview();
+  state.analysisGeneration++;
+  state.sessionId = null;
+  state.backgroundUploadDone = false;
+  state.hasSynced = false;
+  state.isHeadphonesMode = false;
+  state.autoOffsetMs = state.currentOffsetMs = 0;
+  state.gocWave = state.nhayWave = null;
+  if (type === 'Goc') { state.bufferGoc = null; state.originalDuration = 0; }
+  else { state.danceDuration = 0; state.videoMeta = null; }
   state['file' + type] = file;
   
   el['fileName' + type].textContent = file.name;
@@ -256,6 +275,7 @@ async function handleFileSelect(type, file) {
     // Try background decode only for small music files (< 35MB) to enable precise WebAudio preview
     if (file.size <= 35 * 1024 * 1024) {
       state.syncEngine.decodeFile(file).then(buffer => {
+        if (state.fileGoc !== file) return;
         state.bufferGoc = buffer;
         state.originalDuration = buffer.duration;
         el.fileMetaGoc.textContent = `${formatSeconds(buffer.duration)} · ${formatBytes(file.size)}`;
@@ -269,8 +289,9 @@ async function handleFileSelect(type, file) {
   if (state.fileGoc && state.fileNhay) {
     el.btnStartAnalysis.disabled = false;
     el.btnStartAnalysis.innerHTML = '<span class="btn-icon">⚡</span><span>Đang Tự Động Phân Tích...</span>';
+    const generation = state.analysisGeneration;
     setTimeout(() => {
-      startAnalysis();
+      if (generation === state.analysisGeneration) startAnalysis();
     }, 400);
   }
 }
@@ -363,9 +384,9 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
 
     while (!success && attempts < 5) {
       if (activeError) throw activeError;
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 120000); // 120s timeout per 3MB chunk
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000);
+      try { // 120s timeout per 3MB chunk
 
         const resp = await fetch('/api/upload_chunk', {
           method: 'POST',
@@ -390,6 +411,8 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
           throw activeError;
         }
         await new Promise(r => setTimeout(r, 1000 * Math.min(attempts, 3)));
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
@@ -422,7 +445,9 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
   for (let c = 0; c < CONCURRENCY; c++) {
     workers.push(worker());
   }
-  await Promise.all(workers);
+  const settled = await Promise.allSettled(workers);
+  const failed = settled.find(r => r.status === 'rejected');
+  if (failed) throw failed.reason;
   if (activeError) throw activeError;
 }
 
@@ -434,6 +459,14 @@ async function uploadRemainingChunks(file, fileType, sessionId, onProgress) {
 // 3. STEP TRANSITION & ANALYSIS
 // ==========================================
 function applyAnalysisResult(r) {
+  stopPreview();
+  state.isHeadphonesMode = false;
+  el.confidenceBadge.style.borderColor = '';
+  el.confidenceBadge.style.color = '';
+  if (r.previewAudioUrl && el.previewAudioGoc) {
+    state.urlGocAudio = r.previewAudioUrl;
+    el.previewAudioGoc.src = r.previewAudioUrl;
+  }
   state.hasSynced = true;
   state.sessionId = r.sessionId;
   state.autoOffsetMs = Math.round(r.offsetMs);
@@ -539,8 +572,57 @@ function applyAnalysisResult(r) {
   el.btnOverlayPlay.style.display = 'flex';
 }
 
+
+// Long analysis/exports use short polling requests so Cloudflare does not time them out.
+async function awaitMediaJob(data, onProgress = null) {
+  if (!data.jobId) return data;
+  const deadline = Date.now() + 35 * 60 * 1000;
+  let failures = 0;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 900));
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(data.jobId)}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!res.ok) {
+        if (res.status === 404) throw new Error('Tác vụ đã hết hạn hoặc máy chủ vừa khởi động lại. Hãy thử lại.');
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const job = await res.json();
+      failures = 0;
+      if (typeof onProgress === 'function') {
+        try { onProgress(job); } catch (e) { console.warn('Progress callback error:', e); }
+      }
+      if (job.status === 'error') throw Object.assign(new Error(job.detail), {terminal: true});
+      if (job.status === 'done') return job.result;
+    } catch (error) {
+      if (error.terminal || ++failures >= 8) throw error;
+    }
+  }
+  throw new Error('Tác vụ quá lâu. Hãy thử lại với video ngắn hơn.');
+}
+
+function showAnalysisRetry() {
+  let button = document.getElementById('btnRetryAnalysis');
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'btnRetryAnalysis';
+    button.type = 'button';
+    button.className = 'btn btn-secondary';
+    button.textContent = '↻ Thử lại phân tích (không tải lại phần đã có)';
+    button.onclick = startAnalysis;
+    el.statusDesc.parentElement.appendChild(button);
+  }
+  button.hidden = false;
+}
+
 async function startAnalysis() {
-  if (!state.fileGoc || !state.fileNhay) return;
+  if (!state.fileGoc || !state.fileNhay || state.isAnalyzing || state.isExporting) return;
+  state.isAnalyzing = true;
+  document.body.classList.add('sync-studio-active');
+  const retry = document.getElementById('btnRetryAnalysis');
+  if (retry) retry.hidden = true;
 
   // Switch to Step 2
   el.step1.classList.add('hidden');
@@ -613,18 +695,20 @@ async function startAnalysis() {
 
     if (el.uploadProgressBar) el.uploadProgressBar.style.width = '96%';
     el.statusTitle.textContent = 'Đang phân tích bước sóng & nhịp điệu toàn bài...';
-    el.statusDesc.textContent = 'Máy chủ đang quét toàn bộ âm thanh chuẩn mili-giây để khớp nhịp 100%...';
+    el.statusDesc.textContent = 'Đang đối chiếu âm thanh toàn bài. Độ chính xác phụ thuộc tiếng nhạc thu trong video.';
     el.confidenceBadge.textContent = 'Đang dò nhịp';
 
     const fd = new FormData();
     fd.append('sessionId', sessionId);
+    state.backgroundUploadDone = true;
+    fd.append('background', 'true');
     const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
     if (!resp.ok) {
       let msg = resp.statusText;
       try { msg = (await resp.json()).detail || msg; } catch (e) {}
       throw new Error(msg);
     }
-    const r = await resp.json();
+    const r = await awaitMediaJob(await resp.json());
     state.backgroundUploadDone = true;
 
     if (el.uploadProgressBar) el.uploadProgressBar.style.width = '100%';
@@ -637,13 +721,14 @@ async function startAnalysis() {
   } catch (err) {
     console.error('Lỗi phân tích sync:', err);
     if (el.uploadProgressWrap) el.uploadProgressWrap.classList.add('hidden');
-    state.sessionId = null;
+    state.hasSynced = false;
     state.autoOffsetMs = 0;
     state.currentOffsetMs = 0;
     el.offsetInput.value = 0;
     el.statusIcon.textContent = '🔴';
     el.statusTitle.textContent = 'Không phân tích được tự động';
-    el.statusDesc.textContent = String(err.message || err) + ' — Hãy quay lại bước 1 và thử lại.';
+    el.statusDesc.textContent = String(err.message || err) + ' — Bấm Thử lại; các phần đã tải lên được giữ nguyên.';
+    showAnalysisRetry();
     el.confidenceBadge.textContent = 'Lỗi';
     el.confidenceBadge.className = 'status-badge';
     renderWaveforms();
@@ -656,6 +741,8 @@ async function startAnalysis() {
     el.playIcon.textContent = '▶';
     el.playText.textContent = 'Nghe Thử';
     el.btnOverlayPlay.style.display = 'flex';
+  } finally {
+    state.isAnalyzing = false;
   }
 }
 
@@ -912,10 +999,17 @@ function syncAudioWithVideo(forceSnap = false) {
   const musicVol = el.musicVolume ? (parseInt(el.musicVolume.value, 10) / 100) : 1.0;
   const roomVol = el.roomVolume ? (parseInt(el.roomVolume.value, 10) / 100) : 0;
 
+  if (!state.hasSynced) {
+    el.previewAudioGoc.pause();
+    el.previewVideo.muted = false;
+    el.previewVideo.volume = 1;
+    return;
+  }
+
   // 1. Đoạn lead-in trước khi vào nhạc: giữ âm thanh camera để nghe đếm nhịp/tiếng phòng
   if (targetAudioTime < -0.05) {
-    el.previewVideo.muted = false;
-    el.previewVideo.volume = 1.0;
+    el.previewVideo.muted = roomVol === 0;
+    el.previewVideo.volume = roomVol;
     if (!el.previewAudioGoc.paused) el.previewAudioGoc.pause();
     return;
   }
@@ -1530,6 +1624,11 @@ function selectResolutionMode(mode) {
 // 7. STEP 3: EXPORT PIPELINE
 // ==========================================
 function goToStep3(e) {
+  if (state.isAnalyzing || !state.backgroundUploadDone || !state.hasSynced) {
+    if (e && e.preventDefault) e.preventDefault();
+    alert('Hãy chờ tải/phân tích hoàn tất, hoặc đặt Nhịp 1 thủ công trước khi xuất.');
+    return;
+  }
   if (e && e.preventDefault) e.preventDefault();
   stopPreview();
 
@@ -1557,6 +1656,8 @@ function goToStep3(e) {
 }
 
 async function runExportPipeline() {
+  if (state.isExporting) return;
+  state.isExporting = true;
   if (el.exportProgressBox) el.exportProgressBox.classList.remove('hidden');
   if (el.exportResultBox) el.exportResultBox.classList.add('hidden');
   if (el.exportRetry) el.exportRetry.classList.add('hidden');
@@ -1570,33 +1671,44 @@ async function runExportPipeline() {
       : 'Đang ghép âm thanh chất lượng cao vào video...';
   }
   if (el.exportStatusDesc) {
-    el.exportStatusDesc.textContent = `Độ lệch: ${sign}${state.currentOffsetMs} ms. Đang xử lý...`;
+    el.exportStatusDesc.textContent = `Độ lệch: ${sign}${state.currentOffsetMs} ms. Tiến độ hiển thị là ước tính.`;
   }
 
-  let pct = 8;
+  let pct = 5;
   if (el.progressBarFill) el.progressBarFill.style.width = pct + '%';
   if (el.progressPctText) el.progressPctText.textContent = pct + '%';
 
+  // Screen Wake Lock API to prevent mobile phone screen from sleeping during export
+  let wakeLockSentinel = null;
+  const acquireWakeLock = async () => {
+    if ('wakeLock' in navigator) {
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+      } catch (err) {
+        console.warn('[wakeLock] request error:', err);
+      }
+    }
+  };
+  const releaseWakeLock = () => {
+    if (wakeLockSentinel) {
+      try { wakeLockSentinel.release(); } catch (e) {}
+      wakeLockSentinel = null;
+    }
+  };
+
+  await acquireWakeLock();
+
+  let serverProgressActive = false;
   const exportStartTime = Date.now();
   const timer = setInterval(() => {
+    if (serverProgressActive) return; // Real server FFmpeg progress drives the UI!
     const elapsed = (Date.now() - exportStartTime) / 1000;
-    // Asymptotic curve approaching 96% smoothly over 30s, never stalls
-    pct = Math.min(96, Math.round(8 + 88 * (1 - Math.exp(-elapsed / 14))));
+    // Gentle visual heartbeat 5% to 15% only while server job initializes
+    pct = Math.min(15, Math.round(5 + 10 * (1 - Math.exp(-elapsed / 5))));
     if (el.progressBarFill) el.progressBarFill.style.width = pct + '%';
     if (el.progressPctText) el.progressPctText.textContent = pct + '%';
-    
-    if (pct < 35 && el.exportStatusDesc) {
-      el.exportStatusDesc.textContent = 'Đang cắt khung hình & chuẩn bị dòng âm thanh...';
-    } else if (pct < 65 && el.exportStatusDesc) {
-      el.exportStatusDesc.textContent = 'Đang căn nhịp chuẩn từng mili-giây và hòa trộn nhạc gốc...';
-    } else if (pct < 88 && el.exportStatusDesc) {
-      el.exportStatusDesc.textContent = isTiktokMode
-        ? 'Đang nén kết xuất 1080x1920 chuẩn TikTok siêu nét...'
-        : 'Đang kết xuất luồng video với tốc độ cao nhất...';
-    } else if (el.exportStatusDesc) {
-      el.exportStatusDesc.textContent = 'Đang đóng gói file MP4 chất lượng cao... Sắp hoàn tất!';
-    }
-  }, 400);
+    if (el.exportStatusDesc) el.exportStatusDesc.textContent = 'Đang khởi động tiến trình kết xuất FFmpeg...';
+  }, 300);
 
   try {
     if (!state.sessionId) throw new Error('Chưa có phiên làm việc. Hãy quay lại bước 1 và chọn lại video.');
@@ -1632,8 +1744,8 @@ async function runExportPipeline() {
     formData.append('zoomSpeed', state.zoomSpeed || 20);
     formData.append('zoomRange', state.zoomRange || 20);
 
+    formData.append('background', 'true');
     const response = await fetch('/api/render', { method: 'POST', body: formData });
-    clearInterval(timer);
 
     if (!response.ok) {
       let msg = response.statusText;
@@ -1641,11 +1753,32 @@ async function runExportPipeline() {
       throw new Error(msg);
     }
 
-    const data = await response.json();
+    // Monitor with REAL server progress from FFmpeg
+    const onJobProgress = (job) => {
+      if (typeof job.progress === 'number' && job.progress > 0) {
+        serverProgressActive = true;
+        const p = Math.min(99, Math.max(1, job.progress));
+        if (el.progressBarFill) el.progressBarFill.style.width = p + '%';
+        if (el.progressPctText) el.progressPctText.textContent = p + '%';
+        if (el.exportStatusDesc) {
+          if (typeof job.etaSec === 'number' && job.etaSec > 0) {
+            const m = Math.floor(job.etaSec / 60);
+            const s = job.etaSec % 60;
+            const etaStr = m > 0 ? `${m}p${String(s).padStart(2, '0')}s` : `${s}s`;
+            el.exportStatusDesc.textContent = `Đang kết xuất video: ${p}% (còn khoảng ~${etaStr})...`;
+          } else {
+            el.exportStatusDesc.textContent = `Đang kết xuất video: ${p}%...`;
+          }
+        }
+      }
+    };
+
+    const data = await awaitMediaJob(await response.json(), onJobProgress);
+    clearInterval(timer);
     if (el.progressBarFill) el.progressBarFill.style.width = '100%';
     if (el.progressPctText) el.progressPctText.textContent = '100%';
-    if (el.exportStatusDesc) el.exportStatusDesc.textContent = 'Xuất video hoàn tất thành công!';
-    setTimeout(() => onExportComplete(data.downloadUrl, data.filename), 400);
+    if (el.exportStatusDesc) el.exportStatusDesc.textContent = 'Xuất video hoàn tất thành công 100%!';
+    setTimeout(() => onExportComplete(data.downloadUrl, data.filename, data.fileSize), 400);
 
   } catch (err) {
     clearInterval(timer);
@@ -1656,6 +1789,10 @@ async function runExportPipeline() {
     if (el.progressBarFill) el.progressBarFill.style.width = '0%';
     if (el.progressPctText) el.progressPctText.textContent = '';
     if (el.exportRetry) el.exportRetry.classList.remove('hidden');
+  } finally {
+    clearInterval(timer);
+    releaseWakeLock();
+    state.isExporting = false;
   }
 }
 
@@ -1665,7 +1802,8 @@ const currentDownloadInfo = {
   blob: null
 };
 
-function onExportComplete(downloadUrl, filename) {
+function onExportComplete(downloadUrl, filename, fileSize = 0) {
+  currentDownloadInfo.fileSize = fileSize;
   el.exportProgressBox.classList.add('hidden');
   el.exportResultBox.classList.remove('hidden');
 
@@ -1674,7 +1812,7 @@ function onExportComplete(downloadUrl, filename) {
   currentDownloadInfo.blob = null;
 
   // Pre-fetch blob in background for instant 1-tap sharing to CapCut / Share Sheet (iOS Safari requirement)
-  fetch(downloadUrl)
+  if (fileSize > 0 && fileSize <= 64 * 1024 * 1024) fetch(downloadUrl)
     .then(r => r.blob())
     .then(b => { currentDownloadInfo.blob = b; })
     .catch(e => console.warn('Pre-fetch background blob:', e));
@@ -1712,6 +1850,13 @@ async function downloadSyncedVideo() {
   const btnText = el.downloadBtnText || btn;
   const filename = currentDownloadInfo.filename;
   const directUrl = `${currentDownloadInfo.url}?download=1`;
+  if (currentDownloadInfo.fileSize > 64 * 1024 * 1024) {
+    const link = document.createElement('a');
+    link.href = directUrl;
+    link.download = filename;
+    link.click();
+    return;
+  }
 
   // If already fetched and cached as blob, download instantly
   if (currentDownloadInfo.blob) {
@@ -1931,6 +2076,12 @@ function showCapCutDesktopGuide() {
 }
 
 function resetAll() {
+  if (state.isAnalyzing || state.isExporting) return;
+  document.body.classList.remove('sync-studio-active');
+  state.hasSynced = false;
+  state.isHeadphonesMode = false;
+  state.backgroundUploadDone = false;
+  state.analysisGeneration++;
   stopPreview();
   location.reload();
 }

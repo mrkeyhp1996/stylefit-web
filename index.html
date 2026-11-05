@@ -80,11 +80,11 @@
             <span class="sparkle">⚡</span> Studio Online ▾
           </a>
           <div class="nav-dropdown-menu">
-            <a href="#ghep-nhac" class="dropdown-item" onclick="switchSuiteTab('sync')">
+            <a href="/studio.html" class="dropdown-item">
               <span class="d-icon">🎵</span>
               <div>
-                <strong>Ghép Nhạc Chuẩn Nhịp</strong>
-                <span>Khớp nhịp sóng âm mili-giây AI</span>
+                <strong>Studio Buổi Tập · Ghép Nhiều Video</strong>
+                <span>Một bài nhạc · ba ca · duyệt và xuất hàng loạt</span>
               </div>
             </a>
             <a href="#tai-nhac" class="dropdown-item" onclick="switchSuiteTab('dl')">
@@ -135,8 +135,8 @@
         <a href="#hero" class="drawer-link" onclick="closeMobileDrawer()">🏠 Trang Chủ</a>
 
         <div style="font-size:0.75rem;font-weight:800;letter-spacing:1px;color:#00E5FF;margin:8px 0 2px 4px;">⚡ STUDIO SÁNG TẠO ONLINE</div>
-        <a href="#ghep-nhac" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('sync'); closeMobileDrawer();">
-          🎵 Ghép Nhạc Chuẩn Nhịp (AI Sync)
+        <a href="/studio.html" class="drawer-link drawer-tool-link" onclick="closeMobileDrawer();">
+          🎵 Studio Buổi Tập · Ghép Nhạc
         </a>
         <a href="#tai-nhac" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('dl'); closeMobileDrawer();">
           ⚡ Tải Nhạc & Video HD (SaveFrom)
@@ -298,6 +298,12 @@
       </div>
 
       <!-- Main Tool Container -->
+      <div style="margin:0 0 20px;padding:22px;border:1px solid #FF5500;border-radius:18px;background:#211913">
+        <strong style="display:block;font-size:1.2rem;margin-bottom:10px">Studio buổi tập mới · Một bài nhạc, đủ cả ba ca</strong>
+        <p style="margin:0 0 16px;color:#ccc">Thêm nhiều video vào cùng bài, xem bản ghép thật, duyệt và xuất hàng loạt. Mở lại nhóm giữa các ca trên cùng thiết bị.</p>
+        <a href="/studio.html" class="btn-primary" style="display:inline-flex;padding:12px 22px;text-decoration:none">Mở Studio buổi tập →</a>
+        <span style="margin-left:12px;color:#aaa;font-size:12px">Công cụ ghép từng video vẫn ở bên dưới.</span>
+      </div>
       <div class="tool-card-shell">
         
         <!-- Step Indicator -->
@@ -389,7 +395,7 @@
               <span class="btn-icon">⚡</span>
               <span>Tự Động Phân Tích & Căn Nhịp</span>
             </button>
-            <div class="privacy-note">🔒 Bảo mật 100%: File xử lý an toàn trực tiếp trên máy của bạn, không lộ video riêng tư.</div>
+            <div class="privacy-note">🔒 Tệp được gửi lên Mini PC StyleFit để xử lý và tự hết hạn. Hãy có sự đồng ý của người xuất hiện trong video.</div>
           </div>
         </section>
 
@@ -1710,7 +1716,7 @@
   <!-- MOBILE FLOATING QUICK ACTION BAR -->
   <div id="mobileQuickBar" class="mobile-quick-bar">
     <div class="quick-bar-inner">
-      <a href="#studio-suite" class="btn-quick-tool" onclick="switchSuiteTab('sync')">
+      <a href="/studio.html" class="btn-quick-tool">
         <span>⚡</span> <span>Ghép Nhạc AI</span>
       </a>
       <a href="#dang-ky" class="btn-quick-lead">
@@ -1726,7 +1732,7 @@
   <script src="qrcode.min.js"></script>
   <script src="peerjs.min.js"></script>
   <script src="sync-engine.js?v=6.5"></script>
-  <script src="app.js?v=7.2"></script>
+  <script src="app.js?v=7.3"></script>
   <script src="drop-hub.js?v=1.0"></script>
 </body>
 </html>
