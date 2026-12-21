@@ -79,6 +79,17 @@
           colorLight: '#FFFFFF',
           correctLevel: QRCode.CorrectLevel.M
         });
+        // Đảm bảo chỉ giữ đúng 1 phần tử QR (tránh hiện trùng cả canvas và img)
+        const canvas = el.querySelector('canvas');
+        const img = el.querySelector('img');
+        if (canvas && img) {
+          if (img.getAttribute('src')) {
+            canvas.remove();
+          } else {
+            img.onload = () => { if (canvas.parentNode) canvas.remove(); };
+            canvas.style.display = 'none';
+          }
+        }
         return;
       } catch (err) {
         console.warn('[DropHub] QRCode class error, using API fallback:', err);
@@ -226,7 +237,7 @@
         <div class="rfc-info">
           <div class="rfc-title">${escapeHtml(fileInfo.name)}</div>
           <div class="rfc-meta">
-            ${formatBytes(fileInfo.size)} • Từ: <strong style="color:var(--primary);">${escapeHtml(fileInfo.sender || 'Hội viên')}</strong> • ${new Date().toLocaleTimeString()}
+            ${formatBytes(fileInfo.size)} • Từ: <strong style="color:var(--primary);">${escapeHtml(fileInfo.sender || 'Thiết bị khác')}</strong> • ${new Date().toLocaleTimeString()}
           </div>
         </div>
       </div>

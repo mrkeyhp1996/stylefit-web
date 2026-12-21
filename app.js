@@ -57,6 +57,9 @@ const el = {
   dropNhay: document.getElementById('dropNhay'),
   inputGoc: document.getElementById('inputGoc'),
   inputNhay: document.getElementById('inputNhay'),
+  inputNhayFile: document.getElementById('inputNhayFile'),
+  fileErrorGoc: document.getElementById('fileErrorGoc'),
+  fileErrorNhay: document.getElementById('fileErrorNhay'),
   dropContentGoc: document.getElementById('dropContentGoc'),
   dropContentNhay: document.getElementById('dropContentNhay'),
   previewGoc: document.getElementById('previewGoc'),
@@ -162,16 +165,50 @@ document.addEventListener('DOMContentLoaded', () => {
   initCanvasResize();
 });
 
+function isInAppBrowser() {
+  const ua = (typeof navigator !== 'undefined' && (navigator.userAgent || navigator.vendor)) || (typeof window !== 'undefined' && window.opera) || '';
+  const search = (typeof window !== 'undefined' && window.location && window.location.search) || '';
+  return /TikTok|musical_ly|FBAN|FBAV|Instagram|Zalo|Line|ZaloTheme/i.test(ua) || /[?&](zarsrc|utm_source=zalo)/i.test(search);
+}
+
 function checkInAppBrowser() {
-  const ua = navigator.userAgent || navigator.vendor || window.opera;
-  const isInApp = /TikTok|musical_ly|FBAN|FBAV|Instagram|Zalo|Line/i.test(ua);
-  if (isInApp && el.inAppBanner) {
+  if (isInAppBrowser() && el.inAppBanner) {
     el.inAppBanner.classList.remove('hidden');
   }
 }
 
+async function copyCurrentUrlForBrowser(btn) {
+  const url = (window.location && window.location.origin ? window.location.origin : 'https://stylefit.vn') + '/#ghep-nhac';
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch (e) {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) {}
+  }
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = copied ? '✅ Đã copy! Dán vào Chrome/Safari' : url;
+    setTimeout(() => { btn.textContent = orig; }, 3500);
+  }
+}
+
 function closeInAppBanner() {
-  if (el.inAppBanner) el.inAppBanner.classList.add('hidden');
+  const b = el.inAppBanner || document.getElementById('inAppBanner');
+  if (b) b.classList.add('hidden');
 }
 
 // ==========================================
@@ -205,13 +242,37 @@ function setupDragAndDrop() {
   });
 }
 
+function bindFileInput(inputEl, type) {
+  if (!inputEl) return;
+  inputEl.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) handleFileSelect(type, file);
+  });
+}
+
 function setupFileInputs() {
-  el.inputGoc.addEventListener('change', (e) => {
-    if (e.target.files.length > 0) handleFileSelect('Goc', e.target.files[0]);
-  });
-  el.inputNhay.addEventListener('change', (e) => {
-    if (e.target.files.length > 0) handleFileSelect('Nhay', e.target.files[0]);
-  });
+  bindFileInput(el.inputGoc, 'Goc');
+  bindFileInput(el.inputNhay, 'Nhay');
+  bindFileInput(el.inputNhayFile, 'Nhay');
+}
+
+function showCardFileError(type, msg) {
+  const errEl = el['fileError' + type];
+  if (!errEl) {
+    alert(msg);
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.classList.remove('hidden');
+}
+
+function clearCardFileError(type) {
+  const errEl = el['fileError' + type];
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
 }
 
 function changeFile(type, event) {
@@ -231,9 +292,25 @@ function formatSeconds(secs) {
 }
 
 async function handleFileSelect(type, file) {
+  clearCardFileError(type);
+  if (!file) return;
   if (state.isAnalyzing || state.isExporting) {
     alert('Đang xử lý tệp. Hãy chờ hoàn tất trước khi đổi tệp.');
     return;
+  }
+  if (file.size === 0) {
+    showCardFileError(type, '⚠️ Không đọc được dữ liệu video (0 bytes). Video có thể đang nằm trên iCloud / Google Photos hoặc bị trình duyệt trong Zalo chặn. Hãy lưu video về bộ nhớ máy, hoặc mở stylefit.vn bằng Chrome / Safari rồi thử lại!');
+    return;
+  }
+  if (type === 'Nhay') {
+    const ftype = (file.type || '').toLowerCase();
+    const fname = (file.name || '').toLowerCase();
+    const isImage = /^image\//i.test(ftype) || /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(fname);
+    const isPureAudio = /^audio\//i.test(ftype) || (/\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(fname) && !ftype.startsWith('video/'));
+    if (isImage || isPureAudio) {
+      showCardFileError('Nhay', '⚠️ Vui lòng chọn tệp VIDEO quay bài nhảy (MP4, MOV...), không chọn ảnh hoặc file nhạc MP3.');
+      return;
+    }
   }
   stopPreview();
   state.analysisGeneration++;
@@ -255,21 +332,40 @@ async function handleFileSelect(type, file) {
     // Dance video: Use native HTML5 video element with hardware GPU acceleration.
     // NEVER decode giant video files via Web Audio API in browser to prevent memory freeze/hang.
     if (state.urlNhayVideo) URL.revokeObjectURL(state.urlNhayVideo);
-    state.urlNhayVideo = URL.createObjectURL(file);
-    el.previewVideo.src = state.urlNhayVideo;
+    state.urlNhayVideo = null;
+    try {
+      state.urlNhayVideo = URL.createObjectURL(file);
+    } catch (e) {
+      console.warn('URL.createObjectURL(Nhay) warning:', e);
+    }
     const mb = (file.size / (1024 * 1024)).toFixed(1);
     el.fileMetaNhay.textContent = `Video sẵn sàng · ${mb} MB`;
 
-    el.previewVideo.onloadedmetadata = () => {
-      state.danceDuration = el.previewVideo.duration;
-      el.fileMetaNhay.textContent = `${formatSeconds(el.previewVideo.duration)} · ${formatBytes(file.size)}`;
-      applyVideoOrientation();
-    };
+    if (el.previewVideo && state.urlNhayVideo) {
+      el.previewVideo.preload = 'metadata';
+      const skipEagerPreview = isInAppBrowser() && file.size > 120 * 1024 * 1024;
+      if (!skipEagerPreview) {
+        el.previewVideo.src = state.urlNhayVideo;
+        el.previewVideo.onloadedmetadata = () => {
+          state.danceDuration = el.previewVideo.duration;
+          el.fileMetaNhay.textContent = `${formatSeconds(el.previewVideo.duration)} · ${formatBytes(file.size)}`;
+          applyVideoOrientation();
+        };
+        el.previewVideo.onerror = () => {
+          console.warn('previewVideo metadata load warning in browser; server-side FFprobe will still process upload.');
+        };
+      }
+    }
   } else {
     // Original music source
     if (state.urlGocAudio) URL.revokeObjectURL(state.urlGocAudio);
-    state.urlGocAudio = URL.createObjectURL(file);
-    if (el.previewAudioGoc) el.previewAudioGoc.src = state.urlGocAudio;
+    state.urlGocAudio = null;
+    try {
+      state.urlGocAudio = URL.createObjectURL(file);
+    } catch (e) {
+      console.warn('URL.createObjectURL(Goc) warning:', e);
+    }
+    if (el.previewAudioGoc && state.urlGocAudio) el.previewAudioGoc.src = state.urlGocAudio;
     el.fileMetaGoc.textContent = `Âm thanh sẵn sàng · ${formatBytes(file.size)}`;
 
     // Try background decode only for small music files (< 35MB) to enable precise WebAudio preview
@@ -369,15 +465,6 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
   async function uploadChunkWorker(chunkIndex) {
     const start = chunkIndex * CHUNK_SIZE;
     const end = Math.min(totalSize, start + CHUNK_SIZE);
-    const chunkBlob = file.slice(start, end);
-
-    const formData = new FormData();
-    formData.append('sessionId', sessionId);
-    formData.append('fileType', fileType);
-    formData.append('fileName', file.name);
-    formData.append('chunkIndex', chunkIndex.toString());
-    formData.append('totalChunks', totalChunks.toString());
-    formData.append('chunk', chunkBlob, file.name);
 
     let attempts = 0;
     let success = false;
@@ -387,6 +474,18 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 120000);
       try { // 120s timeout per 3MB chunk
+        const chunkBlob = file.slice(start, end);
+        if (!chunkBlob || chunkBlob.size === 0) {
+          throw Object.assign(new Error('Trình duyệt không đọc được dữ liệu từ tệp video này (có thể file nằm trên iCloud/Google Photos hoặc Zalo chặn đọc file lớn). Hãy mở stylefit.vn bằng Chrome/Safari hoặc lưu video về máy rồi thử lại!'), { terminal: true });
+        }
+
+        const formData = new FormData();
+        formData.append('sessionId', sessionId);
+        formData.append('fileType', fileType);
+        formData.append('fileName', file.name);
+        formData.append('chunkIndex', chunkIndex.toString());
+        formData.append('totalChunks', totalChunks.toString());
+        formData.append('chunk', chunkBlob, file.name);
 
         const resp = await fetch('/api/upload_chunk', {
           method: 'POST',
@@ -398,12 +497,24 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
         if (!resp.ok) {
           let errDetail = resp.statusText;
           try { errDetail = (await resp.json()).detail || errDetail; } catch (e) {}
-          throw new Error(errDetail);
+          const httpErr = new Error(errDetail || `HTTP ${resp.status}`);
+          if (resp.status >= 400 && resp.status < 500 && resp.status !== 408 && resp.status !== 429) {
+            httpErr.terminal = true;
+          }
+          throw httpErr;
         }
         const data = await resp.json();
         if (!data.ok) throw new Error(data.detail || 'Lỗi lưu dữ liệu chunk');
         success = true;
       } catch (err) {
+        if (err && err.name === 'NotReadableError') {
+          activeError = new Error('Không đọc được tệp video trên máy (NotReadableError). Video có thể đang đồng bộ iCloud/Drive hoặc bị hạn chế trong app Zalo. Hãy mở bằng Safari/Chrome và chọn từ Tệp!');
+          throw activeError;
+        }
+        if (err && err.terminal) {
+          activeError = err;
+          throw activeError;
+        }
         attempts++;
         console.warn(`Lỗi lát cắt ${chunkIndex + 1}/${totalChunks} (thử lại lần ${attempts}/5):`, err);
         if (attempts >= 5) {
@@ -429,8 +540,9 @@ async function uploadFileInChunks(file, fileType, sessionId, onProgress, targetI
     }
   }
 
-  // Chạy 3 luồng song song (Triple-Stream) tận dụng tối đa băng thông HTTP/2 và đường truyền di động
-  const CONCURRENCY = Math.min(3, queue.length);
+  // Giới hạn 2 luồng trên điện thoại để tránh nghẽn WebView/4G, 3 luồng trên máy tính
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const CONCURRENCY = Math.min(isMobile ? 2 : 3, queue.length);
   async function worker() {
     while (queue.length > 0) {
       if (activeError) throw activeError;
@@ -2108,11 +2220,6 @@ function closeMobileDrawer() {
   if (mobileDrawer) mobileDrawer.classList.remove('open');
 }
 
-function closeInAppBanner() {
-  const b = document.getElementById('inAppBanner');
-  if (b) b.classList.add('hidden');
-}
-
 function switchBranch(branchId, btn) {
   document.querySelectorAll('.branch-tab-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -2197,6 +2304,7 @@ async function handleLeadSubmit(event) {
 // Global exposure for HTML onclick attributes
 window.closeMobileDrawer = closeMobileDrawer;
 window.closeInAppBanner = closeInAppBanner;
+window.copyCurrentUrlForBrowser = copyCurrentUrlForBrowser;
 window.switchBranch = switchBranch;
 window.toggleFaq = toggleFaq;
 window.handleLeadSubmit = handleLeadSubmit;
@@ -2399,16 +2507,16 @@ async function handleFetchMedia() {
 
   const rawUrl = urlInput?.value.trim();
   if (!rawUrl) {
-    showDownloaderAlert('Vui lòng dán đường link YouTube, Facebook hoặc SoundCloud vào ô nhập.', 'Chưa nhập link:');
+    showDownloaderAlert('Vui lòng dán đường link YouTube, Facebook, SoundCloud hoặc Spotify vào ô nhập.', 'Chưa nhập link:');
     urlInput?.focus();
     return;
   }
 
   // Validate supported domain on client
   const lower = rawUrl.toLowerCase();
-  const isSupported = ['youtube.com', 'youtu.be', 'soundcloud.com', 'facebook.com', 'fb.watch', 'fb.com'].some(d => lower.includes(d));
+  const isSupported = ['youtube.com', 'youtu.be', 'soundcloud.com', 'facebook.com', 'fb.watch', 'fb.com', 'spotify.com', 'spotify.link', 'spoti.fi'].some(d => lower.includes(d));
   if (!isSupported) {
-    showDownloaderAlert('Hệ thống hiện hỗ trợ link từ YouTube, Facebook (Reels/Video) và SoundCloud. Vui lòng kiểm tra lại!', 'Nền tảng chưa hỗ trợ:');
+    showDownloaderAlert('Hệ thống hiện hỗ trợ link từ YouTube, Facebook (Reels/Video), SoundCloud và Spotify (từng bài hát). Vui lòng kiểm tra lại!', 'Nền tảng chưa hỗ trợ:');
     return;
   }
 
@@ -2477,6 +2585,9 @@ function renderMediaResult(data) {
     } else if (data.platform === 'soundcloud') {
       platformBadge.innerHTML = '☁️ SoundCloud';
       platformBadge.style.color = '#FF5500';
+    } else if (data.platform === 'spotify') {
+      platformBadge.innerHTML = '🟢 Spotify';
+      platformBadge.style.color = '#1DB954';
     }
   }
 

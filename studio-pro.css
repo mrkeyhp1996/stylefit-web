@@ -1,0 +1,1449 @@
+/* ============================================================================
+   DuyK Studio Graphite Pro (v4.0) — Shell & Shared Workbench Styles
+   Scoped strictly to body.duyk-studio-pro so stylefit.vn (index.html) stays 100% isolated.
+   ============================================================================ */
+
+body.duyk-studio-pro {
+  --sg-bg: #09090B;
+  --sg-surface: #111114;
+  --sg-surface-2: #18181D;
+  --sg-surface-hover: #222228;
+  --sg-border: rgba(255, 255, 255, 0.08);
+  --sg-border-strong: rgba(255, 255, 255, 0.14);
+  --sg-text: #F4F4F5;
+  --sg-text-2: #A1A1AA;
+  --sg-text-3: #71717A;
+  --sg-accent: #FF5500;
+  --sg-accent-hover: #E04B00;
+  --sg-accent-soft: rgba(255, 85, 0, 0.12);
+  --sg-danger: #EF4444;
+  --sg-danger-surface: #181112;
+  --sg-danger-border: rgba(239, 68, 68, 0.34);
+  --sg-success: #22C55E;
+  --sg-info: #38BDF8;
+  --sg-warn: #F59E0B;
+  --sg-r-sm: 8px;
+  --sg-r-md: 12px;
+  --sg-r-pill: 999px;
+  --primary: #FF5500;
+  --font-display: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  background-color: var(--sg-bg) !important;
+  background-image: none !important;
+  color: var(--sg-text) !important;
+  font-family: var(--font-sans) !important;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+body.duyk-studio-pro *,
+body.duyk-studio-pro *::before,
+body.duyk-studio-pro *::after {
+  box-sizing: border-box;
+}
+
+body.duyk-studio-pro h1,
+body.duyk-studio-pro h2,
+body.duyk-studio-pro h3,
+body.duyk-studio-pro h4 {
+  font-family: var(--font-display) !important;
+  font-style: normal !important;
+  letter-spacing: -0.02em;
+}
+
+body.duyk-studio-pro ::selection {
+  background: rgba(255, 85, 0, 0.28);
+  color: #FFFFFF;
+}
+
+body.duyk-studio-pro :focus-visible {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 2px;
+}
+
+body.duyk-studio-pro ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+body.duyk-studio-pro ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body.duyk-studio-pro ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+body.duyk-studio-pro ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Inline SVG icon base */
+.sg-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.sg-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kill intrusive floating quick bar on duyk.id.vn (kept in DOM for app.js safety) */
+body.duyk-studio-pro #mobileQuickBar,
+body.duyk-studio-pro .mobile-quick-bar {
+  display: none !important;
+}
+
+/* ============================================================================
+   1. SLIM HEADER & NAVIGATION
+   ============================================================================ */
+body.duyk-studio-pro .site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 90;
+  height: 56px;
+  background: rgba(9, 9, 11, 0.92) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--sg-border) !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+body.duyk-studio-pro .header-container {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+body.duyk-studio-pro .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.sg-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--sg-accent);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: -0.02em;
+}
+
+.sg-brand-text {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--sg-text);
+  letter-spacing: -0.02em;
+}
+
+.sg-brand-text em {
+  font-style: normal;
+  color: var(--sg-accent);
+}
+
+.sg-brand-sub {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--sg-text-3);
+  border-left: 1px solid var(--sg-border-strong);
+  padding-left: 9px;
+  margin-left: 2px;
+}
+
+body.duyk-studio-pro .site-header .desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px !important;
+}
+
+body.duyk-studio-pro .site-header .desktop-nav .nav-link {
+  color: var(--sg-text-2) !important;
+  font-size: 0.80rem !important;
+  font-weight: 600;
+  padding: 6px 10px !important;
+  border-radius: var(--sg-r-sm);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body.duyk-studio-pro .site-header .desktop-nav .nav-link:hover {
+  background: var(--sg-surface-2);
+  color: var(--sg-text) !important;
+}
+
+body.duyk-studio-pro .site-header .desktop-nav .nav-link.active {
+  background: var(--sg-surface-2);
+  color: var(--sg-text) !important;
+}
+
+body.duyk-studio-pro .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.duyk-studio-pro .btn-member-portal,
+body.duyk-studio-pro .btn-header-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px !important;
+  border-radius: var(--sg-r-sm) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  background: var(--sg-surface-2) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  color: var(--sg-text) !important;
+  box-shadow: none !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body.duyk-studio-pro .btn-header-cta:hover,
+body.duyk-studio-pro .btn-member-portal:hover {
+  background: var(--sg-surface-hover) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #FFFFFF !important;
+}
+
+body.duyk-studio-pro .btn-menu-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--sg-r-sm) !important;
+  background: var(--sg-surface-2) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1081px) {
+  body.duyk-studio-pro .mobile-only {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1080px) {
+  body.duyk-studio-pro .site-header .desktop-nav,
+  body.duyk-studio-pro .desktop-only {
+    display: none !important;
+  }
+}
+
+/* Mobile Drawer Backdrop & Clean Override */
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: rgba(0, 0, 0, 0.68);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.mobile-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.duyk-studio-pro .mobile-drawer {
+  background: var(--sg-surface) !important;
+  border-left: 1px solid var(--sg-border-strong) !important;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom)) !important;
+  z-index: 1000;
+}
+
+body.duyk-studio-pro .drawer-nav {
+  gap: 6px !important;
+  padding: 16px 0 !important;
+}
+
+body.duyk-studio-pro .drawer-link {
+  border-radius: var(--sg-r-sm) !important;
+  font-size: 0.90rem !important;
+  font-weight: 600 !important;
+  min-height: 44px;
+  padding: 10px 12px !important;
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+}
+
+body.duyk-studio-pro .drawer-link.active {
+  background: var(--sg-accent-soft) !important;
+  border-color: rgba(255, 85, 0, 0.42) !important;
+  color: #FFFFFF !important;
+}
+
+body.duyk-studio-pro .drawer-netflix-link {
+  border-color: rgba(229, 9, 20, 0.30);
+  background: rgba(229, 9, 20, 0.08);
+  color: #FCA5A5 !important;
+}
+
+body.duyk-studio-pro .drawer-netflix-link.active {
+  background: rgba(229, 9, 20, 0.18) !important;
+  border-color: rgba(229, 9, 20, 0.55) !important;
+  color: #FFFFFF !important;
+}
+
+/* Subtle red lock accent on Mã Netflix tab so family members spot it immediately */
+body.duyk-studio-pro .suite-tab-netflix:not(.active) .sg-ico {
+  color: #F87171;
+}
+
+body.duyk-studio-pro .suite-tab-netflix.active {
+  background: rgba(229, 9, 20, 0.16) !important;
+  border-color: rgba(229, 9, 20, 0.60) !important;
+  color: #FFFFFF !important;
+}
+
+body.duyk-studio-pro .suite-tab-netflix.active .sg-ico {
+  color: #F87171 !important;
+}
+
+.sg-drawer-section {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sg-text-3);
+  margin: 14px 0 4px 8px;
+}
+
+/* ============================================================================
+   2. WORKSPACE SHELL & 1-ROW 6-TAB NAVIGATION DOCK
+   ============================================================================ */
+body.duyk-studio-pro .suite-section-wrapper {
+  padding: 70px 0 48px !important;
+  min-height: calc(100vh - 110px);
+  background: var(--sg-bg) !important;
+}
+
+body.duyk-studio-pro .suite-section-wrapper > .container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+body.duyk-studio-pro .suite-nav-shell {
+  margin-bottom: 16px;
+}
+
+body.duyk-studio-pro .suite-tabs-dock {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 6px !important;
+  background: var(--sg-surface) !important;
+  border: 1px solid var(--sg-border) !important;
+  border-radius: var(--sg-r-md) !important;
+  box-shadow: none !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.duyk-studio-pro .suite-tabs-dock::-webkit-scrollbar {
+  display: none;
+}
+
+body.duyk-studio-pro .suite-tab-btn {
+  flex: 1 0 auto;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px !important;
+  height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: var(--sg-r-sm) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--sg-text-2) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.83rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.duyk-studio-pro .suite-tab-btn:hover {
+  background: var(--sg-surface-2) !important;
+  color: var(--sg-text) !important;
+  transform: none !important;
+}
+
+body.duyk-studio-pro .suite-tab-btn.active {
+  background: var(--sg-surface-2) !important;
+  border-color: rgba(255, 85, 0, 0.45) !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+
+body.duyk-studio-pro .suite-tab-btn.active .sg-ico {
+  color: var(--sg-accent);
+}
+
+/* ============================================================================
+   3. SHARED FLAT SURFACES & CONTROLS ACROSS ALL 5 OTHER TABS
+   ============================================================================ */
+body.duyk-studio-pro .tool-card-shell,
+body.duyk-studio-pro .upload-card,
+body.duyk-studio-pro .studio-card,
+body.duyk-studio-pro .preview-player-card,
+body.duyk-studio-pro .trim-card,
+body.duyk-studio-pro .zoom-card,
+body.duyk-studio-pro .resolution-card,
+body.duyk-studio-pro .export-card,
+body.duyk-studio-pro .sync-status-box,
+body.duyk-studio-pro .airdrop-box-card,
+body.duyk-studio-pro .tempo-panel-box,
+body.duyk-studio-pro .downloader-result-card,
+body.duyk-studio-pro .tool-quick-guide {
+  background: var(--sg-surface) !important;
+  border: 1px solid var(--sg-border) !important;
+  border-radius: var(--sg-r-md) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+body.duyk-studio-pro .tool-card-shell {
+  padding: 20px !important;
+}
+
+body.duyk-studio-pro .tool-quick-guide {
+  padding: 12px 16px !important;
+  margin-bottom: 14px !important;
+}
+
+body.duyk-studio-pro .guide-num,
+body.duyk-studio-pro .step-nav-item.active .step-num {
+  background: var(--sg-accent) !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+
+body.duyk-studio-pro .card-badge {
+  background: var(--sg-surface-2) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  color: var(--sg-text-2) !important;
+}
+
+body.duyk-studio-pro .card-badge.orange {
+  background: var(--sg-accent-soft) !important;
+  border-color: rgba(255, 85, 0, 0.35) !important;
+  color: #FF8A4C !important;
+}
+
+body.duyk-studio-pro .drop-zone,
+body.duyk-studio-pro .suite-dropzone {
+  background: var(--sg-bg) !important;
+  border: 1px dashed var(--sg-border-strong) !important;
+  border-radius: var(--sg-r-md) !important;
+}
+
+body.duyk-studio-pro .drop-zone:hover,
+body.duyk-studio-pro .suite-dropzone:hover {
+  border-color: var(--sg-accent) !important;
+  background: rgba(255, 85, 0, 0.04) !important;
+}
+
+/* Uniform Primary & Secondary Buttons */
+body.duyk-studio-pro .btn-primary,
+body.duyk-studio-pro .btn-cta-large,
+body.duyk-studio-pro .btn-fetch-submit,
+body.duyk-studio-pro .btn-cta-primary,
+body.duyk-studio-pro .sg-btn-primary {
+  background: var(--sg-accent) !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--sg-r-sm) !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+body.duyk-studio-pro .btn-primary:hover:not(:disabled),
+body.duyk-studio-pro .btn-cta-large:hover:not(:disabled),
+body.duyk-studio-pro .btn-fetch-submit:hover:not(:disabled),
+body.duyk-studio-pro .btn-cta-primary:hover,
+body.duyk-studio-pro .sg-btn-primary:hover:not(:disabled) {
+  background: var(--sg-accent-hover) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+body.duyk-studio-pro .btn-primary:disabled {
+  opacity: 0.45 !important;
+}
+
+body.duyk-studio-pro .btn-secondary,
+body.duyk-studio-pro .btn-alt-file-picker,
+body.duyk-studio-pro .btn-orient-pill,
+body.duyk-studio-pro .btn-step-frame,
+body.duyk-studio-pro .btn-nudge,
+body.duyk-studio-pro .btn-reset-nudge,
+body.duyk-studio-pro .btn-trim-reset,
+body.duyk-studio-pro .chip-btn,
+body.duyk-studio-pro .btn-zoom-reset,
+body.duyk-studio-pro .btn-copy-pill,
+body.duyk-studio-pro .btn-cta-secondary,
+body.duyk-studio-pro .btn-open-drop-fullscreen,
+body.duyk-studio-pro .result-tab-btn {
+  background: var(--sg-surface-2) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  color: var(--sg-text) !important;
+  border-radius: var(--sg-r-sm) !important;
+  box-shadow: none !important;
+}
+
+body.duyk-studio-pro .btn-orient-pill.active,
+body.duyk-studio-pro .result-tab-btn.active {
+  background: var(--sg-accent-soft) !important;
+  border-color: var(--sg-accent) !important;
+  color: #FFFFFF !important;
+}
+
+body.duyk-studio-pro .downloader-input-box {
+  background: var(--sg-bg) !important;
+  border: 1px solid var(--sg-border-strong) !important;
+  border-radius: var(--sg-r-sm) !important;
+}
+
+body.duyk-studio-pro .platform-chip {
+  background: var(--sg-surface-2) !important;
+  border: 1px solid var(--sg-border) !important;
+  border-radius: var(--sg-r-sm) !important;
+  color: var(--sg-text) !important;
+}
+
+/* ============================================================================
+   4. TEMPO / BPM STUDIO CLEAN LAYOUT
+   ============================================================================ */
+.sg-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--sg-border);
+}
+
+.sg-pane-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--sg-text);
+  line-height: 1.25;
+}
+
+.sg-pane-desc {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--sg-text-2);
+  line-height: 1.45;
+}
+
+.tempo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tempo-grid > * {
+  min-width: 0;
+}
+
+.tempo-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tempo-url-row .sg-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tempo-analyze-btn {
+  padding: 0 16px;
+  height: 40px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tempo-export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.tempo-lufs-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sg-text-2);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tempo-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tempo-format-select {
+  width: auto;
+  padding: 9px 12px;
+  font-weight: 600;
+}
+
+.tempo-render-btn {
+  height: 40px;
+  padding: 0 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tempo-export-done-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.tempo-dl-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tempo-panel-box {
+  padding: 16px !important;
+}
+
+.tempo-sub-box {
+  background: var(--sg-bg);
+  border: 1px solid var(--sg-border);
+  border-radius: var(--sg-r-sm);
+  padding: 14px;
+}
+
+.tempo-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+
+.tempo-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--sg-r-sm);
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-surface-2);
+  color: var(--sg-text-2);
+  font-size: 0.80rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tempo-preset-btn:hover {
+  background: var(--sg-surface-hover);
+  color: var(--sg-text);
+}
+
+.tempo-preset-btn.active {
+  background: var(--sg-accent-soft);
+  border-color: var(--sg-accent);
+  color: #FFFFFF;
+}
+
+.tempo-ab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sg-field-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--sg-text);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sg-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--sg-r-sm);
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-bg);
+  color: var(--sg-text);
+  font-size: 0.86rem;
+  font-family: inherit;
+}
+
+.sg-input:focus {
+  outline: none;
+  border-color: var(--sg-accent);
+}
+
+.sg-status-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--sg-r-sm);
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Netflix Pane Restraint */
+.nf-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px !important;
+}
+
+.nf-head {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.nf-brand {
+  color: #E50914;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.nf-card {
+  background: var(--sg-bg);
+  border: 1px solid var(--sg-border);
+  border-radius: var(--sg-r-md);
+  padding: 20px;
+}
+
+.nf-pin-input {
+  width: 100%;
+  padding: 12px;
+  font-size: 24px;
+  text-align: center;
+  letter-spacing: 8px;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--sg-r-sm);
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-surface);
+  color: #FFFFFF;
+  margin: 12px 0;
+  outline: none;
+}
+
+.nf-pin-input:focus {
+  border-color: #E50914;
+}
+
+.nf-unlock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: var(--sg-r-sm);
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: #E50914;
+  color: #FFFFFF;
+}
+
+.nf-unlock-btn:hover {
+  background: #C80711;
+}
+
+/* ============================================================================
+   5. COMPACT STUDIO FOOTER
+   ============================================================================ */
+body.duyk-studio-pro .site-footer {
+  background: var(--sg-bg) !important;
+  border-top: 1px solid var(--sg-border) !important;
+  padding: 20px 0 28px !important;
+}
+
+body.duyk-studio-pro .footer-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+.sg-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.sg-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.80rem;
+  color: var(--sg-text-3);
+}
+
+.sg-footer-meta strong {
+  color: var(--sg-text-2);
+}
+
+.sg-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.80rem;
+}
+
+.sg-footer-links a {
+  color: var(--sg-text-2);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.sg-footer-links a:hover {
+  color: var(--sg-text);
+}
+
+.sg-footer-links a.accent {
+  color: #FF8A4C;
+}
+
+/* ============================================================================
+   6. RESPONSIVE MOBILE & TABLET HARDENING (<= 768px & <= 480px)
+   All 6 tools 100% visible above the fold; zero horizontal overflow; zero iOS zoom
+   ============================================================================ */
+@media (max-width: 768px) {
+  body.duyk-studio-pro .site-header {
+    height: 52px;
+  }
+
+  body.duyk-studio-pro .header-container {
+    height: 52px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .sg-brand-sub {
+    display: none;
+  }
+
+  body.duyk-studio-pro .btn-header-cta {
+    height: 36px;
+    padding: 0 11px !important;
+    font-size: 0.76rem !important;
+  }
+
+  body.duyk-studio-pro .suite-section-wrapper {
+    padding: 62px 0 32px !important;
+  }
+
+  body.duyk-studio-pro .suite-section-wrapper > .container {
+    padding: 0 12px;
+  }
+
+  body.duyk-studio-pro .suite-nav-shell {
+    margin-bottom: 12px;
+  }
+
+  /* 3x2 Visible Bento Grid on Phones: All 6 tools (including Mã Netflix, Tải Nhạc, AirDrop) immediately visible! */
+  body.duyk-studio-pro .suite-tabs-dock {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 6px !important;
+    border-radius: 12px !important;
+    overflow: visible !important;
+  }
+
+  body.duyk-studio-pro .suite-tab-btn {
+    flex: initial !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 54px !important;
+    height: auto !important;
+    padding: 7px 4px !important;
+    gap: 4px !important;
+    font-size: 0.76rem !important;
+    line-height: 1.18;
+    background: var(--sg-surface-2) !important;
+    border-color: var(--sg-border) !important;
+    text-align: center;
+  }
+
+  body.duyk-studio-pro .suite-tab-btn .sg-ico {
+    width: 17px;
+    height: 17px;
+  }
+
+  body.duyk-studio-pro .suite-tab-btn .tab-text {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.duyk-studio-pro .suite-tab-btn.active {
+    background: var(--sg-accent-soft) !important;
+    border-color: var(--sg-accent) !important;
+    color: #FFFFFF !important;
+  }
+
+  body.duyk-studio-pro .suite-tab-netflix:not(.active) {
+    border-color: rgba(229, 9, 20, 0.28) !important;
+    background: rgba(229, 9, 20, 0.06) !important;
+    color: #F4F4F5 !important;
+  }
+
+  body.duyk-studio-pro .suite-tab-netflix.active {
+    background: rgba(229, 9, 20, 0.18) !important;
+    border-color: rgba(229, 9, 20, 0.65) !important;
+    color: #FFFFFF !important;
+  }
+
+  body.duyk-studio-pro .tool-card-shell {
+    padding: 14px !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom (< 16px) across every input, select & textarea */
+  body.duyk-studio-pro input[type="text"],
+  body.duyk-studio-pro input[type="url"],
+  body.duyk-studio-pro input[type="number"],
+  body.duyk-studio-pro input[type="search"],
+  body.duyk-studio-pro input[type="tel"],
+  body.duyk-studio-pro input[type="email"],
+  body.duyk-studio-pro select,
+  body.duyk-studio-pro textarea,
+  body.duyk-studio-pro .sg-input,
+  body.duyk-studio-pro .downloader-input,
+  body.duyk-studio-pro #offsetInput,
+  body.duyk-studio-pro #trimStartInput,
+  body.duyk-studio-pro #trimEndInput,
+  body.duyk-studio-pro #suiteRoomLinkInput,
+  body.duyk-studio-pro #tempoOrigBpmInput,
+  body.duyk-studio-pro #tempoTargetBpmInput {
+    font-size: 16px !important;
+  }
+
+  body.duyk-studio-pro input[type="file"].sg-input {
+    font-size: 14px !important;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /* In-app browser notice bar */
+  body.duyk-studio-pro .in-app-banner .banner-content {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* TAB 1: Ghép Nhạc Chuẩn Nhịp (Steps 1, 2, 3) */
+  body.duyk-studio-pro .steps-nav {
+    margin: 4px auto 16px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    gap: 4px;
+  }
+
+  body.duyk-studio-pro .step-nav-item {
+    font-size: 0.76rem;
+    gap: 6px;
+    line-height: 1.2;
+  }
+
+  body.duyk-studio-pro .step-nav-divider {
+    margin: 0 4px;
+    min-width: 8px;
+  }
+
+  body.duyk-studio-pro .upload-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  body.duyk-studio-pro .upload-card,
+  body.duyk-studio-pro .studio-card,
+  body.duyk-studio-pro .preview-player-card,
+  body.duyk-studio-pro .trim-card,
+  body.duyk-studio-pro .zoom-card,
+  body.duyk-studio-pro .resolution-card,
+  body.duyk-studio-pro .export-card {
+    padding: 14px !important;
+  }
+
+  body.duyk-studio-pro .drop-zone {
+    min-height: 148px;
+    padding: 18px 14px;
+  }
+
+  body.duyk-studio-pro .btn-cta-large {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px !important;
+    font-size: 0.94rem !important;
+  }
+
+  body.duyk-studio-pro .sync-status-box {
+    flex-wrap: wrap;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  body.duyk-studio-pro .studio-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .nudge-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .nudge-label {
+    text-align: center;
+  }
+
+  body.duyk-studio-pro .nudge-btn-group {
+    justify-content: center;
+    gap: 6px;
+  }
+
+  body.duyk-studio-pro .btn-nudge {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+
+  body.duyk-studio-pro .video-orientation-switch-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .v-orient-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  body.duyk-studio-pro .btn-orient-pill {
+    justify-content: center;
+    text-align: center;
+    min-height: 38px;
+    padding: 6px 4px;
+    font-size: 0.73rem;
+    line-height: 1.2;
+  }
+
+  body.duyk-studio-pro .frame-step-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .btn-step-frame {
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  body.duyk-studio-pro .btn-set-beat1 {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  body.duyk-studio-pro .player-grid > * {
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .player-controls {
+    width: 100%;
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .scrubber-row {
+    gap: 6px;
+  }
+
+  body.duyk-studio-pro #videoScrubber {
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .stepper-box input[type="number"] {
+    width: 64px;
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .suite-qr-wrapper {
+    max-width: 100%;
+    width: min(222px, 100%);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  body.duyk-studio-pro #suiteQrCode {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  body.duyk-studio-pro .player-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  body.duyk-studio-pro .btn-player {
+    flex: 1 1 140px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 10px 14px;
+  }
+
+  body.duyk-studio-pro .trim-stepper-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  body.duyk-studio-pro .stepper-box {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  body.duyk-studio-pro .btn-step {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+  }
+
+  body.duyk-studio-pro .zoom-header,
+  body.duyk-studio-pro .zoom-controls-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  body.duyk-studio-pro .download-actions .btn-primary,
+  body.duyk-studio-pro .download-actions .btn-secondary {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  /* TAB 3: Chỉnh Tempo / BPM (Zero Horizontal Overflow) */
+  .tempo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tempo-panel-box {
+    padding: 14px !important;
+  }
+
+  .tempo-sub-box {
+    padding: 12px;
+  }
+
+  .tempo-url-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tempo-analyze-btn {
+    width: 100%;
+    height: 44px;
+  }
+
+  .tempo-preset-btn {
+    min-height: 38px;
+  }
+
+  .tempo-ab-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .tempo-ab-row .tempo-preset-btn {
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+    padding: 7px 8px;
+  }
+
+  .tempo-ab-row .tempo-preset-btn:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .tempo-export-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .tempo-export-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .tempo-format-select {
+    width: 100%;
+    height: 44px;
+  }
+
+  .tempo-render-btn,
+  .tempo-dl-link {
+    width: 100%;
+    height: 46px;
+    justify-content: center;
+  }
+
+  .tempo-export-done-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* TAB 4: Tải Nhạc & Video HD */
+  body.duyk-studio-pro .downloader-platforms-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  body.duyk-studio-pro .platform-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 10px;
+  }
+
+  body.duyk-studio-pro .platform-chip .p-formats {
+    margin-left: 0;
+  }
+
+  body.duyk-studio-pro .platform-limit-tag {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    text-align: center;
+  }
+
+  body.duyk-studio-pro .downloader-input-box {
+    padding: 4px 10px;
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .d-icon-link {
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  body.duyk-studio-pro .downloader-input {
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .btn-paste-clipboard {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  body.duyk-studio-pro .downloader-result-card {
+    padding: 14px;
+  }
+
+  body.duyk-studio-pro .result-tabs-bar {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+  }
+
+  body.duyk-studio-pro .result-tab-btn {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  body.duyk-studio-pro .result-tabs-bar .result-tab-btn:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  /* TAB 5: StyleFit AirDrop (P2P) */
+  body.duyk-studio-pro .airdrop-suite-header .airdrop-fullscreen-btn-wrap,
+  body.duyk-studio-pro .btn-open-drop-fullscreen {
+    width: 100%;
+    justify-content: center;
+  }
+
+  body.duyk-studio-pro .airdrop-embedded-grid > * {
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .suite-link-box input {
+    min-width: 0;
+  }
+
+  body.duyk-studio-pro .airdrop-box-card,
+  body.duyk-studio-pro .airdrop-received-container {
+    padding: 16px !important;
+  }
+
+  body.duyk-studio-pro .received-container-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .received-file-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  body.duyk-studio-pro .rfc-left {
+    width: 100%;
+  }
+
+  body.duyk-studio-pro .rfc-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  body.duyk-studio-pro .btn-rfc-sync,
+  body.duyk-studio-pro .btn-rfc-download {
+    width: 100%;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 10px;
+  }
+
+  body.duyk-studio-pro .suite-qr-modal-box {
+    padding: 24px 16px !important;
+    border-radius: 16px !important;
+  }
+
+  /* TAB 6: Mã Netflix Gia Đình */
+  .nf-shell {
+    padding: 18px 14px !important;
+  }
+
+  .nf-card {
+    padding: 16px;
+  }
+
+  .nf-unlock-btn {
+    height: 46px;
+    font-size: 0.95rem;
+  }
+
+  /* Footer compact mobile alignment */
+  body.duyk-studio-pro .footer-container {
+    padding: 0 12px;
+  }
+
+  .sg-footer-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  /* Safe clearance when Power Up sticky bottom dock is active */
+  body.duyk-studio-pro.pu-tab-active.pu-has-plan .suite-section-wrapper {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+
+  body.duyk-studio-pro.pu-tab-active.pu-has-plan .site-footer {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Ultra-narrow phones (<= 355px, e.g., iPhone SE 1st gen / folded cover screens): 2x3 Tab Grid */
+@media (max-width: 355px) {
+  body.duyk-studio-pro .suite-tabs-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body.duyk-studio-pro .v-orient-pills {
+    grid-template-columns: 1fr;
+  }
+}

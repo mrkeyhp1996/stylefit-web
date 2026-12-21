@@ -11,22 +11,47 @@ i.e. dance[t] ~= original[t - offset].
 """
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from collections import OrderedDict
+from threading import Lock
 import numpy as np
 from scipy import signal
+from media_audio import select_audio_stream, AudioError
 
 SR = 8000
+MAX_AUTO_SECONDS = 600
+_AUDIO_CACHE = OrderedDict()
+_CACHE_LOCK = Lock()
+_CACHE_BYTES = 64 * 1024 * 1024
 
 
 def decode_audio(path, sr=SR):
     """Decode any media file to mono float32 at `sr` using ffmpeg with maximum multi-thread speed."""
-    cmd = ["ffmpeg", "-v", "error", "-threads", "0", "-i", str(path), "-map", "0:a:0?", "-vn", "-sn", "-ac", "1",
+    st = Path(path).stat()
+    key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, sr)
+    with _CACHE_LOCK:
+        if key in _AUDIO_CACHE:
+            _AUDIO_CACHE.move_to_end(key)
+            return _AUDIO_CACHE[key]
+    track = select_audio_stream(path)
+    cmd = ["ffmpeg", "-v", "error", "-threads", "2", "-i", str(path), "-map", f"0:{track}", "-t", str(MAX_AUTO_SECONDS + 1), "-vn", "-sn", "-ac", "1",
            "-ar", str(sr), "-f", "f32le", "-"]
-    out = subprocess.run(cmd, capture_output=True)
+    out = subprocess.run(cmd, capture_output=True, timeout=300)
     # If ffmpeg returned non-zero due to truncated end, but still decoded at least 2 seconds of audio, keep it!
     if not out.stdout or (out.returncode != 0 and len(out.stdout) < sr * 4 * 2):
-        err_msg = out.stderr.decode(errors="replace")[:200]
-        raise RuntimeError(f"Không đọc được âm thanh: {err_msg}")
-    return np.frombuffer(out.stdout, dtype=np.float32).copy()
+        raise AudioError('Không đọc được âm thanh. Tệp có thể chưa tải đủ hoặc bị hỏng; hãy xuất lại với âm thanh AAC.')
+    if len(out.stdout) > int(sr * (MAX_AUTO_SECONDS + .25)) * 4:
+        raise AudioError("Tự động căn nhịp hỗ trợ tối đa 10 phút mỗi tệp để bảo vệ RAM. Hãy cắt ngắn hoặc đặt mốc Nhịp 1 thủ công.")
+    samples = np.frombuffer(out.stdout, dtype=np.float32).copy()
+    if len(samples) < sr // 2 or not np.all(np.isfinite(samples)):
+        raise AudioError('Âm thanh quá ngắn hoặc không hợp lệ (cần ít nhất 0,5 giây).')
+    samples.setflags(write=False)
+    with _CACHE_LOCK:
+        if samples.nbytes <= _CACHE_BYTES // 2:
+            _AUDIO_CACHE[key] = samples
+            while sum(x.nbytes for x in _AUDIO_CACHE.values()) > _CACHE_BYTES or len(_AUDIO_CACHE) > 6:
+                _AUDIO_CACHE.popitem(last=False)
+    return samples
 
 
 def _prep(x, sr=SR):
@@ -182,9 +207,8 @@ def find_offset(dance_path, original_path, sr=SR):
     # Guard window (400ms) to ensure adjacent dance beat does not count as competing peak
     guard = int(0.4 * sr)
     mask = np.abs(lags - best_lag) > guard
-    second_idx = int(np.argmax(combined[mask & valid]))
     peak = float(combined[best])
-    second = float(combined[mask & valid][second_idx]) if np.any(mask & valid) else 0.0
+    second = float(np.max(combined[mask & valid])) if np.any(mask & valid) else 0.0
     ratio = float(peak / (second + 1e-9))
     peak_zscore = float(score_band_norm[best])
 
@@ -207,7 +231,11 @@ def find_offset(dance_path, original_path, sr=SR):
     # True Headphones Mode detection:
     # ONLY trigger if the audio in dance video is basically digital silence (< 0.005)
     # AND cross correlation is completely flat (i.e. truly zero music from speaker)
-    is_headphones = bool(dance_rms < 0.006 and max_env_r < 0.06 and ratio < 1.12 and peak_zscore < 3.0)
+    is_headphones = bool(dance_rms < 1e-6 or (dance_rms < 0.006 and max_env_r < 0.06 and ratio < 1.12 and peak_zscore < 3.0))
+    if orig_rms < 1e-6:
+        raise AudioError('Nhạc gốc chỉ có im lặng. Hãy chọn tệp có nhạc.')
+    if is_headphones:
+        offset_ms = 0.0  # Silence has no meaningful correlation peak; never auto-trim it.
     if is_headphones:
         level = "headphones"
     elif ratio >= 1.25 and max_env_r >= 0.12:
@@ -217,7 +245,37 @@ def find_offset(dance_path, original_path, sr=SR):
     else:
         level = "low"
 
+    # Independently verify several overlap windows; never auto-stretch uncertain tempo.
+    checkpoints = []
+    lo = max(0, best_lag)
+    hi = min(len(dance_band), len(orig_band) + best_lag)
+    win = min(int(4 * sr), max(0, (hi - lo) // 4))
+    search = int(.25 * sr)
+    if win >= sr and not is_headphones:
+        for label, fraction in (("start", .15), ("middle", .5), ("end", .85)):
+            pos = int(lo + (hi - lo - win) * fraction)
+            local = _safe_local_lag(dance_band, orig_band, pos, win, best_lag, search)
+            if local is not None:
+                checkpoints.append({"position": label, "videoTime": round(pos / sr, 2),
+                                    "offsetMs": round(local / sr * 1000, 1)})
+    spread = max((p["offsetMs"] for p in checkpoints), default=offset_ms) - min(
+        (p["offsetMs"] for p in checkpoints), default=offset_ms)
+    needs_review = level != "high" or len(checkpoints) < 2 or spread > 80 or (drift_ms is not None and abs(drift_ms) > 80)
+    candidates = [{"offsetMs": round(offset_ms, 1), "label": "Phương án chính"}]
+    rest = valid.copy()
+    rest &= np.abs(lags - best_lag) > int(.4 * sr)
+    for _ in range(2):
+        if not np.any(rest):
+            break
+        idx = int(np.argmax(np.where(rest, combined, -np.inf)))
+        candidates.append({"offsetMs": round(float(lags[idx]) / sr * 1000, 1), "label": "Phương án khác"})
+        rest &= np.abs(lags - lags[idx]) > int(.4 * sr)
+
     return {
+        "checkpoints": checkpoints,
+        "consistencyMs": round(spread, 1),
+        "needs_review": needs_review,
+        "candidates": candidates if not is_headphones else [],
         "offset_ms": round(offset_ms, 1),
         "raw_offset_ms": round(offset_ms, 1),
         "confidence_ratio": round(ratio, 2),

@@ -1,0 +1,2560 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>DuyK Studio &amp; Creator Hub | Ghép Nhạc · Power Up · Chỉnh Tempo · Tải Video · AirDrop · Mã Netflix</title>
+  <meta name="description" content="Trung tâm công cụ dành cho HLV &amp; Học viên StyleFit StepHi: Ghép nhạc video nhảy chuẩn mili-giây, chỉnh Tempo/BPM chuẩn loa phòng tập, tải nhạc/video HD, truyền file 4K P2P AirDrop và tiện ích gia đình.">
+  <meta name="theme-color" content="#09090B">
+
+  <!-- Favicon / PWA -->
+  <link rel="icon" type="image/svg+xml" href="stylefit-badge.svg">
+  <link rel="apple-touch-icon" href="stylefit-badge.png">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Google Fonts: Be Vietnam Pro + Inter (100% Vietnamese glyphs, upright) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css?v=7.3">
+  <link rel="stylesheet" href="studio-pro.css?v=4.4">
+  <link rel="stylesheet" href="powerup.css?v=4.4">
+</head>
+<body class="duyk-studio-pro">
+
+  <!-- In-app Browser Notice (TikTok / Facebook / Zalo) -->
+  <div id="inAppBanner" class="in-app-banner hidden">
+    <div class="banner-content">
+      <div class="banner-text">
+        <strong>Đang mở trong app Zalo / Facebook / TikTok — có thể bị lỗi chọn video nặng</strong>
+        <span>Bấm dấu <strong class="dots">⋯</strong> hoặc <strong class="dots">⋮</strong> góc trên ➔ chọn <em>"Mở bằng trình duyệt (Chrome / Safari)"</em> để tải video phòng tập nhanh và ổn định nhất.</span>
+      </div>
+      <button type="button" class="banner-copy-btn" onclick="copyCurrentUrlForBrowser(this)">Sao chép link</button>
+      <button type="button" class="banner-close" onclick="closeInAppBanner()" aria-label="Đóng thông báo">×</button>
+    </div>
+  </div>
+
+  <!-- STICKY HEADER -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-container">
+      <a href="#studio-suite" class="brand" aria-label="DUYK Studio Home">
+        <span class="sg-brand-mark">DK</span>
+        <span class="sg-brand-text">DUY<em>K</em></span>
+        <span class="sg-brand-sub">Studio Hub</span>
+      </a>
+
+      <!-- Desktop Navigation Menu -->
+      <nav class="desktop-nav">
+        <a href="#ghep-nhac" data-tab="sync" class="nav-link active" onclick="switchSuiteTab('sync', this)">Ghép Nhạc</a>
+        <a href="#power-up" data-tab="powerup" class="nav-link" onclick="switchSuiteTab('powerup', this)">Power Up</a>
+        <a href="#chinh-tempo" data-tab="tempo" class="nav-link" onclick="switchSuiteTab('tempo', this)">Chỉnh Tempo</a>
+        <a href="#tai-nhac" data-tab="dl" class="nav-link" onclick="switchSuiteTab('dl', this)">Tải Nhạc</a>
+        <a href="#airdrop" data-tab="drop" class="nav-link" onclick="switchSuiteTab('drop', this)">AirDrop</a>
+        <a href="https://share.duyk.id.vn" target="_blank" rel="noopener" class="nav-link">Trạm Chia Sẻ</a>
+        <a href="#netflix" data-tab="netflix" class="nav-link" onclick="switchSuiteTab('netflix', this)">Mã Netflix</a>
+        <a href="#youtube" data-tab="youtube" class="nav-link" onclick="switchSuiteTab('youtube', this)">YouTube AI</a>
+      </nav>
+
+      <!-- Header Actions -->
+      <div class="header-actions">
+        <a href="https://stylefit-hp.netlify.app" target="_blank" rel="noopener" class="btn-member-portal desktop-only" title="Đăng nhập tài khoản hội viên StyleFit">
+          Cổng Hội Viên
+        </a>
+        <a href="https://stylefit.vn" class="btn-header-cta">
+          StyleFit.vn
+        </a>
+
+        <!-- Mobile Menu Toggle Button -->
+        <button id="btnMobileMenuToggle" class="btn-menu-toggle mobile-only" aria-label="Mở menu điều hướng">
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer Backdrop & Navigation (outside blurred header so iOS Safari fixed positioning spans 100dvh) -->
+  <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop" onclick="closeMobileDrawer()" aria-hidden="true"></div>
+  <div id="mobileDrawer" class="mobile-drawer">
+    <div class="drawer-header">
+      <div class="brand">
+        <span class="sg-brand-mark">DK</span>
+        <span class="sg-brand-text">DUY<em>K</em></span>
+      </div>
+      <button id="btnMobileMenuClose" class="drawer-close" aria-label="Đóng menu">×</button>
+    </div>
+    <nav class="drawer-nav">
+      <div class="sg-drawer-section">Công cụ Studio &amp; Tiện ích</div>
+      <a href="#ghep-nhac" data-tab="sync" class="drawer-link drawer-tool-link active" onclick="switchSuiteTab('sync'); closeMobileDrawer();">
+        Ghép Nhạc Chuẩn Nhịp
+      </a>
+      <a href="#power-up" data-tab="powerup" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('powerup'); closeMobileDrawer();">
+        Trợ Lý Power Up (HLV)
+      </a>
+      <a href="#chinh-tempo" data-tab="tempo" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('tempo'); closeMobileDrawer();">
+        Chỉnh Tempo / BPM
+      </a>
+      <a href="#tai-nhac" data-tab="dl" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('dl'); closeMobileDrawer();">
+        Tải Nhạc &amp; Video HD
+      </a>
+      <a href="#airdrop" data-tab="drop" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('drop'); closeMobileDrawer();">
+        StyleFit AirDrop (P2P)
+      </a>
+      <a href="#netflix" data-tab="netflix" class="drawer-link drawer-tool-link drawer-netflix-link" onclick="switchSuiteTab('netflix'); closeMobileDrawer();">
+        Mã Netflix Gia Đình
+      </a>
+      <a href="#youtube" data-tab="youtube" class="drawer-link drawer-tool-link" onclick="switchSuiteTab('youtube'); closeMobileDrawer();">
+        YouTube AI Studio
+      </a>
+      <a href="https://share.duyk.id.vn" target="_blank" rel="noopener" class="drawer-link drawer-tool-link" onclick="closeMobileDrawer();">
+        Trạm Chia Sẻ File Lớn
+      </a>
+
+      <div class="sg-drawer-section">Hệ thống StyleFit</div>
+      <a href="https://stylefit.vn" class="drawer-link highlight" onclick="closeMobileDrawer()">Trang Chủ StyleFit.vn</a>
+      <a href="https://stylefit-hp.netlify.app" target="_blank" rel="noopener" class="drawer-link member" onclick="closeMobileDrawer()">Cổng Hội Viên</a>
+      <a href="https://www.tiktok.com/@duyk_stephi" target="_blank" rel="noopener" class="drawer-link tiktok" onclick="closeMobileDrawer()">TikTok HLV DuyK StepHi</a>
+    </nav>
+    <div class="drawer-footer">
+      <p>DuyK StepHi Studio · Hệ thống 9 cơ sở Hải Phòng</p>
+      <p class="drawer-hotline sg-num">Hotline / Zalo: 0559.669.169</p>
+    </div>
+  </div>
+
+  <!-- MODUL: DUYK CREATOR & UTILITY HUB (6 TAB) -->
+  <section class="suite-section-wrapper" id="studio-suite">
+    <div id="ghep-nhac" class="suite-anchor"></div>
+    <div id="power-up" class="suite-anchor"></div>
+    <div id="chinh-tempo" class="suite-anchor"></div>
+    <div id="tai-nhac" class="suite-anchor"></div>
+    <div id="airdrop" class="suite-anchor"></div>
+    <div id="netflix" class="suite-anchor"></div>
+    <div id="youtube" class="suite-anchor"></div>
+
+    <div class="container">
+      <div class="suite-nav-shell">
+        <div class="suite-tabs-dock" role="tablist" aria-label="Công cụ DuyK Studio">
+          <button type="button" class="suite-tab-btn active" id="tabBtnSync" onclick="switchSuiteTab('sync', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span class="tab-text">Ghép Nhạc</span>
+          </button>
+          <button type="button" class="suite-tab-btn" id="tabBtnPowerup" onclick="switchSuiteTab('powerup', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span class="tab-text">Power Up</span>
+          </button>
+          <button type="button" class="suite-tab-btn" id="tabBtnTempo" onclick="switchSuiteTab('tempo', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span class="tab-text">Chỉnh Tempo</span>
+          </button>
+          <button type="button" class="suite-tab-btn" id="tabBtnDl" onclick="switchSuiteTab('dl', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="tab-text">Tải Nhạc</span>
+          </button>
+          <button type="button" class="suite-tab-btn" id="tabBtnDrop" onclick="switchSuiteTab('drop', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+            <span class="tab-text">AirDrop</span>
+          </button>
+          <button type="button" class="suite-tab-btn suite-tab-netflix" id="tabBtnNetflix" onclick="switchSuiteTab('netflix', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span class="tab-text">Mã Netflix</span>
+          </button>
+          <button type="button" class="suite-tab-btn suite-tab-youtube" id="tabBtnYoutube" onclick="switchSuiteTab('youtube', this)">
+            <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span class="tab-text">YouTube AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1 PANE: GHÉP NHẠC TỰ ĐỘNG -->
+      <div id="suitePaneSync" class="suite-tab-pane active">
+
+      <!-- Quick 3-Step Visual Infographic -->
+      <div class="tool-quick-guide">
+        <div class="guide-item">
+          <div class="guide-num">1</div>
+          <div class="guide-text">
+            <strong>Chọn 2 Video</strong>
+            <span>1 clip nhạc gốc + 1 clip nhảy quay ở phòng</span>
+          </div>
+        </div>
+        <div class="guide-arrow">➔</div>
+        <div class="guide-item">
+          <div class="guide-num">2</div>
+          <div class="guide-text">
+            <strong>Dò Nhịp & Nghe Thử</strong>
+            <span>Tự động khớp sóng âm, cắt đoạn thừa đầu/đuôi</span>
+          </div>
+        </div>
+        <div class="guide-arrow">➔</div>
+        <div class="guide-item">
+          <div class="guide-num">3</div>
+          <div class="guide-text">
+            <strong>Xuất Video 2 Giây</strong>
+            <span>Tải MP4 nét căng đăng TikTok / Reels / Facebook</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode Switcher: Upload File vs Auto Sync by Links -->
+      <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px;">
+        <button type="button" id="syncModeBtnFile" class="tempo-preset-btn active" style="padding:9px 16px; font-weight:700;" onclick="switchSyncInputMode('file')">
+          📁 Tải 2 File Từ Máy
+        </button>
+        <button type="button" id="syncModeBtnLink" class="tempo-preset-btn" style="padding:9px 16px; font-weight:700; border-color:rgba(255,85,0,0.45); color:#FF8A4C;" onclick="switchSyncInputMode('link')">
+          🔗 Ghép Tự Động Bằng Link (Google Photos + Nhạc Gốc)
+        </button>
+      </div>
+
+      <!-- AUTO SYNC BY LINK CARD (GOOGLE PHOTOS + ORIGINAL MUSIC LINK) -->
+      <div id="syncLinkCard" class="tool-card-shell hidden" style="max-width:860px; margin:0 auto 20px;">
+        <div class="sg-pane-head" style="margin-bottom:14px;">
+          <div>
+            <h2 class="sg-pane-title">Ghép Nhạc Tự Động Từ Link Google Photos</h2>
+            <p class="sg-pane-desc">Dán link chia sẻ video Google Photos + link nhạc gốc (YouTube, TikTok, FB, SoundCloud, Spotify). Hệ thống tự tải, căn khớp nhịp và phát Preview trước khi tải về.</p>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr; gap:12px;">
+          <div class="tempo-panel-box">
+            <label for="syncGpVideoUrl" class="sg-field-label">1. Link Video Google Photos (hoặc link video trực tiếp)</label>
+            <input id="syncGpVideoUrl" type="url" class="sg-input" placeholder="https://photos.app.goo.gl/..." />
+            <div style="font-size:0.75rem; color:var(--sg-text-3); margin-top:6px;">
+              Mở Google Photos → chọn video → bấm <b>Chia sẻ → Tạo đường liên kết</b> rồi dán vào đây.
+            </div>
+          </div>
+
+          <div class="tempo-panel-box">
+            <label for="syncGpMusicUrl" class="sg-field-label">2. Link Video / Nhạc Gốc (YouTube, TikTok, Facebook, SoundCloud, Spotify)</label>
+            <input id="syncGpMusicUrl" type="url" class="sg-input" placeholder="https://www.youtube.com/watch?v=... hoặc link TikTok / Spotify" />
+          </div>
+
+          <div class="tempo-sub-box" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px;">
+              <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--sg-text-2); font-weight:600;">
+                <span>Tiếng gốc nền:</span>
+                <input id="syncGpRoomVol" type="range" min="0" max="40" step="5" value="0" oninput="document.getElementById('syncGpRoomVolVal').textContent=this.value+'%'" style="width:90px; accent-color:#FF5500;" />
+                <strong id="syncGpRoomVolVal" class="sg-num" style="color:#FF8A4C;">0%</strong>
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.82rem; color:var(--sg-text-2); font-weight:600; cursor:pointer;">
+                <input id="syncGpTrimLead" type="checkbox" style="width:16px; height:16px; accent-color:#FF5500;" />
+                <span>Cắt đoạn thừa trước khi vào nhạc</span>
+              </label>
+            </div>
+            <button type="button" id="syncGpStartBtn" onclick="startAutoSyncByLinks()" class="sg-btn-primary" style="height:42px; padding:0 20px; cursor:pointer; font-weight:700;">
+              ⚡ Tự Động Ghép &amp; Xem Preview
+            </button>
+          </div>
+        </div>
+
+        <div id="syncGpStatus" class="hidden sg-status-banner" style="margin-top:12px;"></div>
+
+        <!-- PREVIEW & FINE-TUNE RESULT -->
+        <div id="syncGpPreviewBox" class="hidden tempo-panel-box" style="margin-top:16px; border-color:rgba(34,197,94,0.4);">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <div>
+              <div style="color:var(--sg-success); font-weight:700; font-size:0.95rem;">🎬 Xem Trước Thành Phẩm (Preview)</div>
+              <div id="syncGpMetaLine" class="sg-num" style="font-size:0.80rem; color:var(--sg-text-2); margin-top:3px;"></div>
+            </div>
+            <div id="syncGpQualityBadge" class="sg-num" style="padding:5px 10px; border-radius:999px; background:rgba(56,189,248,0.14); color:#38BDF8; font-size:0.78rem; font-weight:700;"></div>
+          </div>
+
+          <video id="syncGpPreviewVideo" controls playsinline style="width:100%; max-height:460px; border-radius:12px; background:#000;"></video>
+
+          <div class="tempo-sub-box" style="margin-top:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+              <span style="font-size:0.80rem; color:var(--sg-text-2); font-weight:600;">Tinh chỉnh lệch nhịp:</span>
+              <button type="button" class="tempo-preset-btn sg-num" style="padding:5px 9px;" onclick="nudgeSyncGpOffset(-100)">-100ms</button>
+              <button type="button" class="tempo-preset-btn sg-num" style="padding:5px 9px;" onclick="nudgeSyncGpOffset(-25)">-25ms</button>
+              <input id="syncGpOffsetInput" type="number" step="5" value="0" class="sg-input sg-num" style="width:82px; height:32px; text-align:center; padding:2px 6px; font-weight:700;" />
+              <span style="font-size:0.76rem; color:var(--sg-text-3);">ms</span>
+              <button type="button" class="tempo-preset-btn sg-num" style="padding:5px 9px;" onclick="nudgeSyncGpOffset(25)">+25ms</button>
+              <button type="button" class="tempo-preset-btn sg-num" style="padding:5px 9px;" onclick="nudgeSyncGpOffset(100)">+100ms</button>
+            </div>
+            <button type="button" id="syncGpReRenderBtn" onclick="reRenderSyncGpPreview()" class="tempo-preset-btn" style="padding:7px 14px; border-color:rgba(255,85,0,0.45); color:#FF8A4C; font-weight:700;">
+              🔄 Cập nhật Preview
+            </button>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:14px;">
+            <a id="syncGpDownloadBtn" href="#" download class="sg-btn-primary" style="display:inline-flex; align-items:center; height:42px; padding:0 22px; text-decoration:none; font-weight:700;">
+              ⬇️ Tải Video Thành Phẩm Về Máy
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Tool Container -->
+      <div class="tool-card-shell" id="syncFileCard">
+        
+        <!-- Step Indicator -->
+        <div class="steps-nav">
+          <div class="step-nav-item active" id="stepNavItem1">
+            <span class="step-num">1</span>
+            <span class="step-label">Chọn video</span>
+          </div>
+          <div class="step-nav-divider"></div>
+          <div class="step-nav-item" id="stepNavItem2">
+            <span class="step-num">2</span>
+            <span class="step-label">Căn nhịp & Nghe thử</span>
+          </div>
+          <div class="step-nav-divider"></div>
+          <div class="step-nav-item" id="stepNavItem3">
+            <span class="step-num">3</span>
+            <span class="step-label">Xuất video</span>
+          </div>
+        </div>
+
+        <!-- STEP 1: UPLOAD -->
+        <section id="step1" class="tool-step active">
+          <div class="upload-grid">
+            
+            <!-- Card 1: Original Video (Music source) -->
+            <div class="upload-card" id="cardGoc">
+              <div class="card-header">
+                <div class="card-icon music-icon">
+                  <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                </div>
+                <div class="card-title-group">
+                  <span class="card-badge">Bước 1A</span>
+                  <h3>Video Gốc (Lấy Nhạc Chuẩn)</h3>
+                </div>
+              </div>
+              <p class="card-desc">Video tải từ TikTok, YouTube hoặc file MP3/MP4 có nhạc to, rõ, chất lượng cao.</p>
+              
+              <div class="drop-zone" id="dropGoc">
+                <input type="file" id="inputGoc" class="sr-file-input" accept="video/*,audio/*,.mp4,.mov,.m4v,.mp3,.m4a,.wav,.aac">
+                <label class="drop-content" id="dropContentGoc" for="inputGoc">
+                  <div class="upload-art">
+                    <svg class="sg-ico" style="width:28px;height:28px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </div>
+                  <div class="drop-text">
+                    <strong>Bấm để chọn</strong> hoặc kéo thả file vào đây
+                  </div>
+                  <div class="drop-hint">Hỗ trợ MP4, MOV, MP3, M4A</div>
+                </label>
+                <div class="file-preview hidden" id="previewGoc">
+                  <div class="file-info">
+                    <span class="file-name" id="fileNameGoc">video-goc.mp4</span>
+                    <span class="file-meta sg-num" id="fileMetaGoc">01:01 · 9 MB</span>
+                  </div>
+                  <label for="inputGoc" class="btn-change-file" onclick="event.stopPropagation()">Đổi file</label>
+                </div>
+              </div>
+              <div id="fileErrorGoc" class="file-error-banner hidden" role="alert"></div>
+            </div>
+
+            <!-- Card 2: Dance Video (Visual source) -->
+            <div class="upload-card" id="cardNhay">
+              <div class="card-header">
+                <div class="card-icon dance-icon">
+                  <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                </div>
+                <div class="card-title-group">
+                  <span class="card-badge orange">Bước 1B</span>
+                  <h3>Video Bạn Nhảy (Quay Tại Phòng)</h3>
+                </div>
+              </div>
+              <p class="card-desc">Video bạn quay bằng điện thoại tại phòng tập (có thu tiếng nhạc loa, tiếng hô...).</p>
+              
+              <div class="drop-zone" id="dropNhay">
+                <input type="file" id="inputNhay" class="sr-file-input" accept="video/*,audio/*,.mp4,.mov,.m4v,.avi,.mkv,.webm">
+                <label class="drop-content" id="dropContentNhay" for="inputNhay">
+                  <div class="upload-art">
+                    <svg class="sg-ico" style="width:28px;height:28px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                  </div>
+                  <div class="drop-text">
+                    <strong>Bấm để chọn</strong> hoặc kéo thả video nhảy
+                  </div>
+                  <div class="drop-hint">Hỗ trợ MP4, MOV (iPhone 16 / 15 / 14...)</div>
+                </label>
+                <div class="file-preview hidden" id="previewNhay">
+                  <div class="file-info">
+                    <span class="file-name" id="fileNameNhay">video-nhay.mp4</span>
+                    <span class="file-meta sg-num" id="fileMetaNhay">00:58 · 15 MB</span>
+                  </div>
+                  <label for="inputNhay" class="btn-change-file" onclick="event.stopPropagation()">Đổi file</label>
+                </div>
+              </div>
+              <div class="upload-alt-row">
+                <input type="file" id="inputNhayFile" class="sr-file-input">
+                <label for="inputNhayFile" class="btn-alt-file-picker">Không chọn được từ Thư viện? Chọn trực tiếp từ Tệp / Thư mục</label>
+              </div>
+              <div id="fileErrorNhay" class="file-error-banner hidden" role="alert"></div>
+            </div>
+
+          </div>
+
+          <div class="action-footer">
+            <button id="btnStartAnalysis" class="btn-primary btn-cta-large" disabled onclick="startAnalysis()">
+              <svg class="sg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Tự Động Phân Tích &amp; Căn Nhịp</span>
+            </button>
+            <div class="privacy-note">Tệp được xử lý trên máy chủ StyleFit và tự hết hạn. Hãy có sự đồng ý của người xuất hiện trong video.</div>
+          </div>
+        </section>
+
+        <!-- STEP 2: STUDIO & SYNC -->
+        <section id="step2" class="tool-step hidden">
+          
+          <!-- Headphones Mode Banner (Tự động hiện khi video không có tiếng nhạc) -->
+          <div id="headphonesBanner" class="headphones-banner hidden">
+            <div class="hb-icon">🎧</div>
+            <div class="hb-content">
+              <h4>CHẾ ĐỘ CĂN NHỊP BẰNG MẮT (DÀNH CHO ĐEO TAI NGHE)</h4>
+              <p>Video không có tiếng nhạc bài hát do bạn quay khi đeo tai nghe. Hãy dùng <strong>Thanh tua video</strong> bên dưới kéo đến lúc <strong>chân bạn vừa chạm đất nhịp 1</strong>, rồi bấm nút <strong style="color:#FE7409">🎯 Đặt Nhịp 1 Bắt Đầu Tại Đây</strong>!</p>
+            </div>
+          </div>
+
+          <!-- Status Banner -->
+          <div class="sync-status-box" id="syncStatusBox">
+            <div class="status-indicator-icon" id="statusIcon">⏳</div>
+            <div class="status-details">
+              <h4 id="statusTitle">Đang phân tích bước sóng âm thanh...</h4>
+              <p id="statusDesc">Hệ thống đang trích xuất nhịp bass và phổ tần số để tìm độ lệch...</p>
+              <div id="uploadProgressWrap" class="upload-progress-container hidden">
+                <div class="upload-progress-track">
+                  <div id="uploadProgressBar" class="upload-progress-fill"></div>
+                </div>
+                <div id="uploadStatsRow" class="upload-stats-row">
+                  <span id="uploadSpeedText" class="upload-stat-badge">⚡ 0.0 MB/s</span>
+                  <span id="uploadMbText" class="upload-stat-badge">📦 0 / 0 MB</span>
+                  <span id="uploadEtaText" class="upload-stat-badge">⏱️ Còn ~--s</span>
+                </div>
+                <div id="bgSyncBadge" class="bg-sync-badge hidden" style="margin-top:8px;">
+                  <span id="bgSyncText">☁️ Đang đồng bộ nền video cho xuất bản: 0%...</span>
+                </div>
+              </div>
+            </div>
+            <div class="status-badge" id="confidenceBadge">Đang đo</div>
+          </div>
+
+          <!-- Waveform Studio Canvas -->
+          <div class="studio-card">
+            <div class="studio-header">
+              <h4>BƯỚC SÓNG ÂM THANH</h4>
+              <div class="waveform-legends">
+                <span class="legend"><span class="legend-color goc-color"></span> Nhạc gốc</span>
+                <span class="legend"><span class="legend-color nhay-color"></span> Nhạc video nhảy</span>
+              </div>
+            </div>
+
+            <div class="canvas-wrap">
+              <canvas id="waveformCanvas"></canvas>
+              <div id="playhead" class="canvas-playhead"></div>
+            </div>
+
+            <!-- Offset Nudge Controls -->
+            <div class="nudge-controls">
+              <span class="nudge-label">Độ lệch thời gian:</span>
+              <div class="nudge-btn-group">
+                <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(-1000)" title="Lùi 1 giây">-1s</button>
+                <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(-500)" title="Lùi 0.5 giây">-0.5s</button>
+                <button type="button" class="btn-nudge" onclick="adjustOffset(-100)">-100ms</button>
+                <button type="button" class="btn-nudge" onclick="adjustOffset(-10)">-10ms</button>
+                
+                <div class="offset-input-wrap">
+                  <input type="number" id="offsetInput" value="0" step="10" onchange="onOffsetInputChange()">
+                  <span class="unit">ms</span>
+                </div>
+
+                <button type="button" class="btn-nudge" onclick="adjustOffset(+10)">+10ms</button>
+                <button type="button" class="btn-nudge" onclick="adjustOffset(+100)">+100ms</button>
+                <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(+500)" title="Tiến 0.5 giây">+0.5s</button>
+                <button type="button" class="btn-nudge btn-nudge-big" onclick="adjustOffset(+1000)" title="Tiến 1 giây">+1s</button>
+              </div>
+
+              <!-- Quick Bar Shift (Cứu cánh 1 chạm: Nhảy chuẩn 1 khuôn nhạc EDM) -->
+              <div class="quick-bar-shift-group" style="display: flex; gap: 8px; margin-top: 10px; justify-content: center; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn-nudge-bar" onclick="adjustOffsetBar(-1)" title="Lùi 1 khuôn nhạc (1.6s - 4 phách EDM)" style="padding: 6px 14px; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.35); color: #00E5FF; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                  ⏪ -1 Khuôn Nhạc (1.6s)
+                </button>
+                <button type="button" class="btn-nudge-bar" onclick="adjustOffsetBar(+1)" title="Tiến 1 khuôn nhạc (1.6s - 4 phách EDM)" style="padding: 6px 14px; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.35); color: #00E5FF; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                  ⏩ +1 Khuôn Nhạc (1.6s)
+                </button>
+                <button type="button" class="btn-reset-nudge" onclick="resetToAutoOffset()" title="Quay lại độ lệch tự động gợi ý">↺ Khớp tự động</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Video & Audio Preview Player -->
+          <div class="preview-player-card">
+            <!-- Thanh chuyển đổi tỉ lệ xem video (Khung ngang 16:9 / Khung dọc 9:16) -->
+            <div class="video-orientation-switch-bar">
+              <div class="v-orient-left">
+                <span class="v-orient-icon">🖥️</span>
+                <span class="v-orient-title">Khung hình xem trước:</span>
+                <span id="detectedVideoBadge" class="detected-video-badge" style="display:none;"></span>
+              </div>
+              <div class="v-orient-pills">
+                <button type="button" class="btn-orient-pill active" id="btnOrientAuto" onclick="setVideoOrientationMode('auto')" title="Tự động nhận diện khung hình từ file video">
+                  ⚡ Tự Động
+                </button>
+                <button type="button" class="btn-orient-pill" id="btnOrientLandscape" onclick="setVideoOrientationMode('landscape')" title="Ép xem khung ngang 16:9 rộng rãi chuẩn TV/Sân khấu">
+                  📺 Khung Ngang (16:9)
+                </button>
+                <button type="button" class="btn-orient-pill" id="btnOrientPortrait" onclick="setVideoOrientationMode('portrait')" title="Xem khung dọc 9:16 chuẩn TikTok/Reels">
+                  📱 Khung Dọc (9:16)
+                </button>
+              </div>
+            </div>
+
+            <div class="player-grid">
+              
+              <div class="video-container-col">
+                <div class="video-container">
+                  <video id="previewVideo" playsinline webkit-playsinline muted preload="metadata"></video>
+                  <audio id="previewAudioGoc" playsinline preload="auto" style="display:none"></audio>
+                  <div class="video-overlay-play" id="btnOverlayPlay" onclick="togglePlayPreview()">
+                    ▶
+                  </div>
+                </div>
+
+                <!-- Thanh tua video & Căn nhịp 1 bằng mắt -->
+                <div class="video-scrubber-box">
+                  <div class="scrubber-row">
+                    <span class="scrub-label">Tua video:</span>
+                    <input type="range" id="videoScrubber" min="0" max="100" value="0" step="0.05" oninput="onVideoScrubberInput(this.value)">
+                    <span id="scrubberTimeText" class="scrub-time">00:00.0</span>
+                  </div>
+                  <div class="frame-step-row">
+                    <button type="button" class="btn-step-frame" onclick="stepFrame(-0.1)" title="Lùi 0.1 giây (khoảng 3 frame)">◀ -0.1s</button>
+                    <button type="button" class="btn-step-frame" onclick="stepFrame(+0.1)" title="Tiến 0.1 giây (khoảng 3 frame)">+0.1s ▶</button>
+                    <button type="button" class="btn-set-beat1" id="btnSetBeat1" onclick="setBeat1AtCurrentFrame()" title="Khớp nhịp bài hát ngay tại frame chân bắt đầu nhảy">
+                      <span>🎯</span>
+                      <strong>Đặt Nhịp 1 Bắt Đầu Tại Đây</strong>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="player-controls">
+                <div class="player-buttons">
+                  <button id="btnPlayPause" class="btn-player primary" onclick="togglePlayPreview()">
+                    <span id="playIcon">▶</span>
+                    <span id="playText">Nghe Thử Đồng Bộ</span>
+                  </button>
+                  <button class="btn-player secondary" onclick="seekToStart()" title="Về điểm bắt đầu vào bài nhảy (bỏ qua đoạn chờ ban đầu)">
+                    <span>⏮ Về đầu bài</span>
+                  </button>
+                </div>
+
+                <div class="time-display">
+                  <span id="currentTimeText">00:00</span> / <span id="durationTimeText">00:00</span>
+                </div>
+
+                <!-- Audio Blend Options -->
+                <div class="audio-blend-options">
+                  <div class="option-row">
+                    <label for="musicVolume">Âm lượng nhạc gốc:</label>
+                    <input type="range" id="musicVolume" min="0" max="100" value="100" oninput="updateAudioVolumes()">
+                    <span id="musicVolText" class="val-text">100%</span>
+                  </div>
+                  
+                  <div class="option-row">
+                    <label for="roomVolume">Giữ tiếng phòng tập (tiếng hô, vỗ tay):</label>
+                    <input type="range" id="roomVolume" min="0" max="40" value="0" oninput="updateAudioVolumes()">
+                    <span id="roomVolText" class="val-text">0%</span>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Dedicated Trimming Card (Cắt gọt trước & sau video) -->
+          <div class="trim-card" id="trimCard">
+            <div class="trim-header">
+              <div class="trim-header-left">
+                <span class="trim-icon">✂️</span>
+                <div>
+                  <h4>CẮT GỌT ĐOẠN THỪA (ĐẦU & ĐUÔI VIDEO)</h4>
+                  <p>Tự động loại bỏ đoạn đứng chờ trước khi nhảy & đoạn thừa sau khi hết bài nhạc.</p>
+                </div>
+              </div>
+              <button type="button" class="btn-trim-reset" onclick="resetTrimToAuto()" title="Khôi phục cắt tự động theo bài nhạc">↺ Tự động cắt</button>
+            </div>
+
+            <div class="trim-grid">
+              <!-- Cột Trái: Đoạn Đầu (Trước khi nhảy) -->
+              <div class="trim-col">
+                <div class="trim-toggle-row">
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="trimStartToggle" checked onchange="onTrimToggleChange()">
+                    <span class="switch-slider"></span>
+                  </label>
+                  <div class="trim-toggle-label">
+                    <strong>Cắt bỏ đoạn chờ đầu</strong>
+                    <span id="trimStartHint" class="trim-hint">Bỏ đoạn đứng chờ trước khi nhạc vào</span>
+                  </div>
+                </div>
+
+                <div class="trim-stepper-wrap" id="trimStartControls">
+                  <span class="stepper-label">Bắt đầu tại:</span>
+                  <div class="stepper-box">
+                    <button type="button" class="btn-step" onclick="adjustTrimStart(-0.5)">-0.5s</button>
+                    <input type="number" id="trimStartInput" value="0.0" step="0.1" min="0" onchange="onTrimInputChange()">
+                    <span class="step-unit">giây</span>
+                    <button type="button" class="btn-step" onclick="adjustTrimStart(0.5)">+0.5s</button>
+                  </div>
+                </div>
+
+                <div class="trim-quick-chips">
+                  <button type="button" class="chip-btn" onclick="setTrimStartPreset('auto')">🎯 Lúc vào nhạc</button>
+                  <button type="button" class="chip-btn" onclick="setTrimStartPreset('zero')">🎬 Từ đầu (0s)</button>
+                </div>
+              </div>
+
+              <!-- Cột Phải: Đoạn Đuôi (Sau khi nhảy xong) -->
+              <div class="trim-col">
+                <div class="trim-toggle-row">
+                  <label class="switch-wrap">
+                    <input type="checkbox" id="trimEndToggle" checked onchange="onTrimToggleChange()">
+                    <span class="switch-slider"></span>
+                  </label>
+                  <div class="trim-toggle-label">
+                    <strong>Cắt đoạn thừa cuối clip</strong>
+                    <span id="trimEndHint" class="trim-hint">Dừng đúng khi hết bài nhạc gốc</span>
+                  </div>
+                </div>
+
+                <div class="trim-stepper-wrap" id="trimEndControls">
+                  <span class="stepper-label">Kết thúc tại:</span>
+                  <div class="stepper-box">
+                    <button type="button" class="btn-step" onclick="adjustTrimEnd(-0.5)">-0.5s</button>
+                    <input type="number" id="trimEndInput" value="0.0" step="0.1" min="0" onchange="onTrimInputChange()">
+                    <span class="step-unit">giây</span>
+                    <button type="button" class="btn-step" onclick="adjustTrimEnd(0.5)">+0.5s</button>
+                  </div>
+                </div>
+
+                <div class="trim-quick-chips">
+                  <button type="button" class="chip-btn" onclick="setTrimEndPreset('auto')">🎯 Khi hết nhạc</button>
+                  <button type="button" class="chip-btn" onclick="setTrimEndPreset('full')">🎬 Hết clip quay</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Trimming Summary Bar -->
+            <div class="trim-summary-bar">
+              <div class="summary-info">
+                <span class="summary-icon">⏱️</span>
+                <div class="summary-texts">
+                  <div id="trimSummaryTitle" class="summary-title">Thời lượng video xuất: <strong id="trimSummaryDur">00:00</strong></div>
+                  <div id="trimSummaryBadges" class="summary-badges"></div>
+                </div>
+              </div>
+              <button type="button" class="btn-preview-trim" onclick="previewTrimmedRange()">
+                <span>▶ Nghe & xem thử đoạn cắt</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Camera Dynamic Zoom Card (Hiệu ứng Beat-Punch Zoom chuẩn CapCut / TikTok) -->
+          <div class="zoom-card" id="zoomCard">
+            <div class="zoom-header">
+              <div class="zoom-header-left">
+                <div class="zoom-badge-title">
+                  <span class="zoom-diamond-icon">⚡</span>
+                  <h4>BEAT-PUNCH ZOOM (GIẬT NẢY THEO NHỊP TRỐNG KICK/DROP)</h4>
+                  <span class="badge-vip-capcut">CAPCUT & TIKTOK STYLE</span>
+                </div>
+                <p class="zoom-subtext">Tự động nhận diện nhịp trống Bass/Kick để tạo cú giật nảy 50ms bốc lửa chuẩn điệu nhảy Step Dance & TikTok</p>
+              </div>
+              <label class="switch-wrap">
+                <input type="checkbox" id="zoomToggle" onchange="onZoomToggleChange()">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="zoom-body" id="zoomBody" style="opacity: 0.35; pointer-events: none;">
+              <div class="zoom-controls-top">
+                <span class="zoom-hint-text">👁️ Xem trước chuyển động nhấp nhô theo nhịp nhạc trực tiếp trên màn hình bên trên</span>
+                <button type="button" class="btn-zoom-reset" onclick="resetZoomDefaults()">
+                  <span>🔄 Đặt lại (20)</span>
+                </button>
+              </div>
+
+              <div class="zoom-sliders-grid">
+                <!-- Slider 1: Tốc độ -->
+                <div class="zoom-slider-row">
+                  <div class="zoom-label-wrap">
+                    <span class="zoom-param-title">Tốc độ nhịp</span>
+                    <span class="zoom-val-badge" id="zoomSpeedVal">20</span>
+                  </div>
+                  <div class="slider-track-wrap">
+                    <input type="range" id="zoomSpeedInput" min="5" max="100" value="20" step="1" oninput="onZoomParamChange()">
+                  </div>
+                  <div class="zoom-slider-hints">
+                    <span>Êm dịu (4 phách)</span>
+                    <span class="zoom-default-tag">Mặc định: 20</span>
+                    <span>Dồn dập theo drop (80+)</span>
+                  </div>
+                </div>
+
+                <!-- Slider 2: Khoảng -->
+                <div class="zoom-slider-row">
+                  <div class="zoom-label-wrap">
+                    <span class="zoom-param-title">Độ phóng (Khoảng)</span>
+                    <span class="zoom-val-badge" id="zoomRangeVal">20</span>
+                  </div>
+                  <div class="slider-track-wrap">
+                    <input type="range" id="zoomRangeInput" min="5" max="40" value="20" step="1" oninput="onZoomParamChange()">
+                  </div>
+                  <div class="zoom-slider-hints">
+                    <span>Nhẹ nhàng (5%)</span>
+                    <span class="zoom-default-tag">Mặc định: 20%</span>
+                    <span>Cận cảnh sâu (40%)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Resolution & Quality Card -->
+          <div class="resolution-card">
+            <div class="resolution-header">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <h4>📐 CHẤT LƯỢNG & ĐỘ PHÂN GIẢI XUẤT VIDEO</h4>
+                <span id="detectedVideoBadge" class="trim-badge" style="display:none;background:rgba(0,229,255,0.15);color:var(--accent-cyan);border-color:rgba(0,229,255,0.3);">📱 Đang nhận diện video...</span>
+              </div>
+              <span class="res-subtext">Tùy chọn độ phân giải phù hợp cho mục đích sử dụng của bạn</span>
+            </div>
+
+            <div class="resolution-grid">
+              <label class="res-option-card active" id="resCardOriginal" onclick="selectResolutionMode('original')">
+                <input type="radio" name="resMode" value="original" checked>
+                <div class="res-card-body">
+                  <div class="res-card-title-row">
+                    <span class="res-icon">🌟</span>
+                    <span class="res-title" id="resTitleOriginal">Giữ Trọn 4K / Độ Phân Giải Gốc</span>
+                    <span class="badge-recommended" id="badgeOriginalMaster" style="background:linear-gradient(135deg, #00E5FF 0%, #0091EA 100%);color:#000;">MASTER QUALITY</span>
+                  </div>
+                  <p class="res-desc" id="resDescOriginal">
+                    Giữ 100% độ nét đỉnh cao từ camera iPhone (4K / 1080p, 60fps). Không bị hạ bất kỳ pixel nào, lưu trữ và chiếu màn hình lớn nét tuyệt đối.
+                  </p>
+                </div>
+              </label>
+
+              <label class="res-option-card" id="resCardTiktok" onclick="selectResolutionMode('tiktok_1080p')">
+                <input type="radio" name="resMode" value="tiktok_1080p">
+                <div class="res-card-body">
+                  <div class="res-card-title-row">
+                    <span class="res-icon">📱</span>
+                    <span class="res-title">Tối Ưu 1080p TikTok Ready</span>
+                    <span class="badge-recommended" style="background:var(--primary);color:#000;">CHO TIKTOK / REELS</span>
+                  </div>
+                  <p class="res-desc">
+                    Chuẩn hóa 1080x1920 (9:16), lọc nét viền Unsharp. Vì TikTok chỉ phát tối đa 1080p trên điện thoại, xuất bản này giúp file nhẹ hơn và tránh bị TikTok tự nén ẩu làm vỡ hạt.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Step 2 Final Action -->
+          <div class="action-footer" style="margin-top: 10px;">
+            <button type="button" class="btn-primary btn-cta-large" onclick="goToStep3(event)">
+              <span class="btn-icon">⚡</span>
+              <span>Tiếp tục: Xuất Video Hoàn Chỉnh ➔</span>
+            </button>
+          </div>
+
+        </section>
+
+        <!-- STEP 3: EXPORT & DOWNLOAD -->
+        <section id="step3" class="tool-step hidden">
+          <div class="export-card">
+            
+            <div id="exportProgressBox" class="export-progress-box">
+              <div class="export-spinner" id="exportSpinner">⚡</div>
+              <h3 id="exportStatusTitle">Đang ghép âm thanh vào video...</h3>
+              <p id="exportStatusDesc">Giữ nguyên luồng hình ảnh 100%, không bị nén lại. Chỉ mất vài giây!</p>
+              
+              <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" id="progressBarFill" style="width: 15%"></div>
+              </div>
+              <span class="progress-pct" id="progressPctText">15%</span>
+              <button id="exportRetry" class="btn-secondary hidden" style="margin-top:16px" onclick="resetAll()">🔄 Thử lại từ đầu</button>
+            </div>
+
+            <!-- Result Area (Appears when ready) -->
+            <div id="exportResultBox" class="export-result-box hidden">
+              <div class="success-badge">🎉 ĐÃ GHÉP NHẠC THÀNH CÔNG!</div>
+              <h2>Video Của Bạn Đã Sẵn Sàng</h2>
+              <p>Nhạc chất lượng cao đã được căn khớp chuẩn từng mili-giây. Bạn có thể xem lại hoặc tải về ngay:</p>
+
+              <div class="result-video-wrap">
+                <video id="finalVideo" controls playsinline></video>
+              </div>
+
+              <div class="download-actions">
+                <button type="button" id="btnDownload" class="btn-primary btn-download" onclick="downloadSyncedVideo()">
+                  <span class="btn-icon">📥</span>
+                  <span id="downloadBtnText">Tải Video Về Máy (MP4)</span>
+                </button>
+
+                <button type="button" id="btnCapCut" class="btn-secondary btn-capcut" onclick="openInCapCut()" style="background: linear-gradient(135deg, rgba(0, 229, 255, 0.18) 0%, rgba(254, 116, 9, 0.22) 100%); border: 1px solid rgba(0, 229, 255, 0.5); color: #fff; font-weight: 600;">
+                  <span class="btn-icon">🎬</span>
+                  <span id="capcutBtnText">Mở Sửa Tiếp Bằng CapCut 📱</span>
+                </button>
+
+                <button type="button" id="btnShare" class="btn-secondary btn-share" onclick="shareVideo()">
+                  <span class="btn-icon">📱</span>
+                  <span>Lưu Vào Thư Viện / Đăng TikTok</span>
+                </button>
+              </div>
+
+              <div id="capcutHintBox" style="margin-top: 10px; text-align: center; font-size: 0.85rem; color: #a0aec0; line-height: 1.4;">
+                💡 <em>Trên điện thoại: Bấm <strong>Mở Sửa Tiếp Bằng CapCut</strong> để chuyển thẳng video vào CapCut mở dự án mới sửa tiếp ngay!</em>
+              </div>
+
+              <div id="downloadFallbackRow" class="download-fallback-row" style="margin-top:12px;text-align:center;">
+                <span style="font-size:0.85rem;color:var(--text-dim);">Nếu tải bị chậm hoặc lỗi: </span>
+                <a id="linkDirectDownload" href="#" target="_blank" download style="font-size:0.85rem;color:var(--accent-cyan);text-decoration:underline;">🔗 Mở link tải trực tiếp dự phòng</a>
+              </div>
+
+              <div class="btn-again-wrap">
+                <button class="btn-link" onclick="resetAll()">🔄 Ghép một video khác</button>
+              </div>
+
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </div>
+    <!-- END TAB 1 PANE -->
+
+    <!-- TAB 2 PANE: TRỢ LÝ BIÊN ĐẠO AI POWER UP (HLV STYLEFIT) -->
+    <div id="suitePanePowerup" class="suite-tab-pane hidden">
+      <div id="puRootContainer"></div>
+    </div>
+    <!-- END TAB 2 PANE (POWER UP) -->
+
+    <!-- TAB 4 PANE: TẢI NHẠC & VIDEO HD -->
+    <div id="suitePaneDl" class="suite-tab-pane hidden">
+      <div class="tool-card-shell downloader-shell">
+        <div class="downloader-platforms-bar">
+          <div class="platform-chip active">
+            <strong>YouTube</strong>
+            <span class="p-formats">MP3 · MP4 1080p</span>
+          </div>
+          <div class="platform-chip active">
+            <strong>Facebook</strong>
+            <span class="p-formats">Reels · Video HD</span>
+          </div>
+          <div class="platform-chip active">
+            <strong>SoundCloud</strong>
+            <span class="p-formats">Track · 320kbps</span>
+          </div>
+          <div class="platform-chip active">
+            <strong>Spotify</strong>
+            <span class="p-formats">Track · 320kbps</span>
+          </div>
+          <div class="platform-limit-tag sg-num">
+            Tối đa 90 phút/bài
+          </div>
+        </div>
+
+        <div class="downloader-input-group">
+          <div class="downloader-input-box">
+            <svg class="sg-ico d-icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <input type="url" id="downloaderUrlInput" class="downloader-input"
+                   placeholder="Dán link YouTube, Facebook, SoundCloud hoặc Spotify (bài hát) vào đây..."
+                   autocomplete="off" spellcheck="false">
+            <button type="button" id="btnPasteUrl" class="btn-paste-clipboard" title="Dán từ bộ nhớ tạm">
+              <span>Dán</span>
+            </button>
+            <button type="button" id="btnClearUrl" class="btn-clear-input hidden" title="Xóa nội dung">×</button>
+          </div>
+          <button type="button" id="btnFetchMedia" class="btn-fetch-submit">
+            <span class="btn-fetch-text">Lấy link tải</span>
+          </button>
+        </div>
+
+        <div id="downloaderAlert" class="downloader-alert-box hidden">
+          <div class="alert-body">
+            <strong id="downloaderAlertTitle">Thông báo:</strong>
+            <span id="downloaderAlertText"></span>
+          </div>
+          <button type="button" class="alert-close-btn" onclick="hideDownloaderAlert()">×</button>
+        </div>
+
+        <div id="downloaderLoading" class="downloader-loading-box hidden">
+          <div class="dl-spinner"></div>
+          <p class="dl-loading-title">Đang phân tích dữ liệu &amp; quét định dạng tốt nhất...</p>
+          <span class="dl-loading-sub">Hệ thống đang trích xuất thông tin âm thanh và hình ảnh...</span>
+        </div>
+
+        <div id="downloaderResult" class="downloader-result-card hidden">
+          <div class="result-header-grid">
+            <div class="result-thumb-box">
+              <img id="resultThumb" src="" alt="Thumbnail bài hát / video" class="result-thumb-img">
+              <span id="resultDuration" class="result-duration-badge sg-num">00:00</span>
+            </div>
+            <div class="result-info-box">
+              <div class="result-platform-badge" id="resultPlatformBadge">YouTube</div>
+              <h3 id="resultTitle" class="result-title">Tên video bài hát</h3>
+              <p id="resultAuthor" class="result-author">Nghệ sĩ / Kênh</p>
+
+              <div class="result-tabs-bar">
+                <button type="button" class="result-tab-btn active" id="tabBtnAudio" onclick="switchDownloaderTab('audio')">
+                  Âm Thanh (MP3 / M4A)
+                </button>
+                <button type="button" class="result-tab-btn" id="tabBtnVideo" onclick="switchDownloaderTab('video')">
+                  Video (MP4)
+                </button>
+                <button type="button" class="result-tab-btn" onclick="sendDownloaderToTempo()">
+                  Chỉnh Tempo / BPM bài này
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-formats-area">
+            <div id="audioFormatsContainer" class="formats-list-table"></div>
+            <div id="videoFormatsContainer" class="formats-list-table hidden"></div>
+          </div>
+
+          <div id="downloaderProgressBanner" class="download-progress-banner hidden">
+            <div class="dl-mini-spinner"></div>
+            <div class="progress-details">
+              <strong>Đang chuẩn bị file &amp; nén âm thanh/video...</strong>
+              <span>Trình duyệt sẽ tự động kích hoạt hộp thoại lưu file về máy bạn sau vài giây.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- END TAB 4 PANE -->
+
+    <!-- TAB 3 PANE: STYLEFIT AIRDROP (P2P FILE TRANSFER) -->
+    <div id="suitePaneDrop" class="suite-tab-pane hidden">
+      <div class="airdrop-embedded-suite">
+        <div class="airdrop-suite-header sg-pane-head" style="border-bottom:none;padding-bottom:0;margin-bottom:16px;">
+          <div>
+            <h3 class="sg-pane-title">Truyền Video &amp; File Không Nén Qua Wi-Fi</h3>
+            <p class="sg-pane-desc">Quét mã QR bằng Camera hoặc Zalo trên điện thoại để gửi trực tiếp video 4K và file dung lượng lớn sang thiết bị này, giữ nguyên 100% chất lượng gốc.</p>
+          </div>
+          <div class="airdrop-fullscreen-btn-wrap">
+            <a href="drop.html" target="_blank" rel="noopener" class="btn-open-drop-fullscreen" title="Mở trang AirDrop toàn màn hình riêng biệt">
+              <span>Mở Toàn Màn Hình</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="airdrop-embedded-grid">
+          <div class="airdrop-box-card qr-card highlight">
+            <div class="box-card-header">
+              <div class="box-card-title">
+                <h4>Mã QR Nhận File</h4>
+              </div>
+              <span class="room-id-badge sg-num" id="suiteRoomBadge">Mã: sf-.....</span>
+            </div>
+
+            <p class="box-card-desc">
+              Mở <strong>Camera</strong> hoặc <strong>Zalo</strong> quét mã QR bên dưới để gửi video hoặc file ngay:
+            </p>
+
+            <div class="suite-qr-wrapper" id="suiteQrWrapper" onclick="expandSuiteQR()" title="Bấm vào để phóng to mã QR">
+              <div id="suiteQrCode"></div>
+              <div class="qr-zoom-hint">Bấm để phóng to</div>
+            </div>
+
+            <div class="suite-link-box">
+              <input type="text" id="suiteRoomLinkInput" readonly value="Đang tạo link kết nối...">
+              <button type="button" class="btn-copy-pill" id="btnSuiteCopyLink">Sao chép</button>
+            </div>
+
+            <div class="suite-share-row">
+              <button type="button" class="btn-suite-zalo" id="btnSuiteShareZalo">
+                Sao chép link gửi qua Zalo
+              </button>
+            </div>
+
+            <div class="suite-qr-status">
+              <span class="status-indicator-dot online"></span>
+              <span id="suiteStatusText">Sẵn sàng nhận file trực tiếp</span>
+            </div>
+          </div>
+
+          <div class="airdrop-box-card sender-card">
+            <div class="box-card-header">
+              <div class="box-card-title">
+                <h4>Gửi Video Từ Máy Tính Này</h4>
+              </div>
+              <span class="room-id-badge">Tùy chọn</span>
+            </div>
+
+            <p class="box-card-desc">
+              Kéo thả hoặc chọn video từ máy tính này nếu bạn muốn gửi sang thiết bị khác:
+            </p>
+
+            <div class="suite-dropzone" id="suiteDropzone" onclick="document.getElementById('suiteFileInput').click()">
+              <input type="file" id="suiteFileInput" accept="video/*,image/*" multiple style="display:none">
+              <div class="dropzone-title">Bấm để chọn file hoặc kéo thả vào đây</div>
+              <div class="dropzone-sub">Hỗ trợ MP4, MOV 4K. Giữ nguyên 100% độ nét gốc.</div>
+            </div>
+
+            <div class="airdrop-mini-features">
+              <div class="mini-feat">
+                <div>
+                  <strong>Tốc độ truyền Wi-Fi tối đa</strong>
+                  <p>Truyền trực tiếp P2P, tốc độ cao 20 - 50 MB/s.</p>
+                </div>
+              </div>
+              <div class="mini-feat">
+                <div>
+                  <strong>Bảo mật riêng tư</strong>
+                  <p>Video giữ nguyên độ nét gốc và không lưu trên đám mây.</p>
+                </div>
+              </div>
+              <div class="mini-feat">
+                <div>
+                  <strong>Chuyển thẳng sang Ghép Nhạc</strong>
+                  <p>Sau khi nhận video có thể bấm mở thẳng sang Tab Ghép Nhạc.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="airdrop-received-container" id="suiteReceivedBox" style="display:none">
+          <div class="received-container-header">
+            <h4>File Vừa Nhận Được</h4>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button type="button" id="btnSuiteDownloadAll" class="btn-copy-pill sg-btn-primary" style="display:none;" onclick="downloadAllSuiteFiles()">
+                Tải Về Tất Cả
+              </button>
+              <span class="received-count-pill sg-num" id="suiteReceivedCount">0 file</span>
+            </div>
+          </div>
+          <div class="received-files-list" id="suiteReceivedList"></div>
+        </div>
+      </div>
+    </div>
+    <!-- END TAB 3 PANE -->
+
+    <!-- TAB 5 PANE: CHỈNH TEMPO / BPM CHUẨN LOA PHÒNG TẬP -->
+    <div id="suitePaneTempo" class="suite-tab-pane hidden">
+      <div class="tool-card-shell" style="max-width: 920px; margin: 0 auto;">
+        <div class="sg-pane-head">
+          <div>
+            <h2 class="sg-pane-title">Chỉnh Nhanh / Chậm Tempo &amp; Đổi BPM</h2>
+            <p class="sg-pane-desc">Giữ nguyên tone gốc bằng Rubberband DSP, lặp đoạn A–B kiểm tra nhịp và xuất MP3 320kbps chuẩn loa phòng tập.</p>
+          </div>
+        </div>
+
+        <div class="tempo-grid">
+          <div class="tempo-panel-box">
+            <div class="sg-field-label">1. Chọn file nhạc hoặc video từ máy</div>
+            <input type="file" id="tempoFileInput" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.mov" class="sg-input" />
+          </div>
+          <div class="tempo-panel-box">
+            <div class="sg-field-label">2. Dán link YouTube / SoundCloud</div>
+            <div class="tempo-url-row">
+              <input type="url" id="tempoUrlInput" placeholder="https://youtube.com/... hoặc SoundCloud" class="sg-input" />
+              <button type="button" id="tempoAnalyzeBtn" class="sg-btn-primary tempo-analyze-btn" onclick="analyzeTempoSource()">
+                Đo BPM
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tempoStatusMsg" class="hidden sg-status-banner"></div>
+
+        <div id="tempoDeck" class="hidden" style="margin-top:16px;">
+          <div class="tempo-panel-box">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--sg-border);">
+              <div>
+                <div style="font-size:0.74rem; color:var(--sg-text-3); text-transform:uppercase; font-weight:700; letter-spacing:0.04em;">Bài nhạc đang nạp</div>
+                <div id="tempoTrackTitle" style="font-size:1.05rem; font-weight:700; color:var(--sg-text); margin-top:2px;">track.mp3</div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <div class="tempo-sub-box sg-num" style="padding:7px 12px; font-size:0.82rem; color:var(--sg-text-2);">
+                  BPM gốc: <input id="tempoOrigBpmInput" type="number" step="0.5" min="50" max="220" value="128" oninput="syncSpeedFromTargetBpm()"
+                    style="width:62px; background:transparent; border:none; border-bottom:1px solid var(--sg-accent); color:#FF8A4C; font-weight:800; font-size:0.95rem; text-align:center;" />
+                </div>
+                <button type="button" onclick="tapTempoBpm()" class="tempo-preset-btn sg-num">
+                  Tap BPM (<span id="tapBpmVal">--</span>)
+                </button>
+              </div>
+            </div>
+
+            <div style="font-size:0.76rem; color:var(--sg-text-3); font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Preset phòng tập</div>
+            <div class="tempo-preset-row">
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoSpeed(0.85, this)">Tập chậm -15%</button>
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoSpeed(0.90, this)">Tập chậm -10%</button>
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoBpm(128, this)">StepHi 128 BPM</button>
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoBpm(134, this)">StepHi 134 BPM</button>
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoBpm(140, this)">Jumping 140 BPM</button>
+              <button type="button" class="tempo-preset-btn sg-num" onclick="applyTempoSpeed(1.0, this)">Tốc độ gốc (100%)</button>
+            </div>
+
+            <div class="tempo-grid" style="margin-top:14px;">
+              <div class="tempo-sub-box">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:0.84rem; font-weight:700; color:var(--sg-text);">Tốc độ &amp; BPM đích</span>
+                  <strong id="tempoDisplayLabel" class="sg-num" style="color:#FF8A4C; font-size:0.92rem;">128.0 BPM (1.00x)</strong>
+                </div>
+                <input id="tempoSpeedSlider" type="range" min="0.70" max="1.35" step="0.01" value="1.00" oninput="onTempoSliderChange()" style="width:100%; accent-color:#FF5500;" />
+                <div class="sg-num" style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:0.78rem; color:var(--sg-text-3);">
+                  <span>0.70x</span>
+                  <span>Nhập BPM: <input id="tempoTargetBpmInput" type="number" step="0.5" min="60" max="220" value="128" oninput="syncSpeedFromTargetBpm()"
+                    style="width:66px; padding:3px 6px; border-radius:6px; border:1px solid var(--sg-border-strong); background:var(--sg-surface); color:#fff; font-weight:700; text-align:center;" /></span>
+                  <span>1.35x</span>
+                </div>
+              </div>
+
+              <div class="tempo-sub-box">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:0.84rem; font-weight:700; color:var(--sg-text);">Đổi Tone (Pitch lúc xuất)</span>
+                  <strong id="pitchDisplayLabel" class="sg-num" style="color:var(--sg-info); font-size:0.92rem;">0 nửa cung (Giữ gốc)</strong>
+                </div>
+                <input id="tempoPitchSlider" type="range" min="-6" max="6" step="0.5" value="0" oninput="onPitchSliderChange()" style="width:100%; accent-color:#38BDF8;" />
+                <div class="sg-num" style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--sg-text-3); margin-top:8px;">
+                  <span>-6 (Trầm)</span>
+                  <button type="button" onclick="resetPitch()" style="background:none;border:none;color:var(--sg-info);font-weight:700;cursor:pointer;padding:0;">Đặt lại 0</button>
+                  <span>+6 (Cao)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tempo-sub-box" style="margin-top:14px;">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                <div style="font-size:0.80rem; font-weight:700; color:var(--sg-text-2);">Nghe thử &amp; Cắt đoạn nhạc (Giữ tone gốc)</div>
+                <div id="tempoDurationBadge" class="sg-num" style="font-size:0.76rem; color:var(--sg-text-3);">Tổng thời lượng: --:--</div>
+              </div>
+              <audio id="tempoAudioPreview" controls style="width:100%; height:40px;"></audio>
+              <div class="tempo-ab-row">
+                <button type="button" class="tempo-preset-btn sg-num" onclick="setLoopPoint('A')">📍 Đặt điểm A (<span id="loopALabel">--:--</span>)</button>
+                <button type="button" class="tempo-preset-btn sg-num" onclick="setLoopPoint('B')">📍 Đặt điểm B (<span id="loopBLabel">--:--</span>)</button>
+                <button type="button" class="tempo-preset-btn" onclick="playTrimSegment()">▶ Nghe đoạn A–B</button>
+                <button type="button" id="loopToggleBtn" class="tempo-preset-btn" onclick="toggleLoopAB()">Lặp A–B: TẮT</button>
+                <button type="button" class="tempo-preset-btn" onclick="clearLoopAB()">Xóa cắt</button>
+              </div>
+
+              <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--sg-border);">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+                  <label style="display:inline-flex; align-items:center; gap:8px; color:var(--sg-text); font-size:0.84rem; font-weight:700; cursor:pointer;">
+                    <input id="tempoTrimChk" type="checkbox" onchange="updateTrimSummary()" style="width:17px; height:17px; accent-color:#FF5500;" />
+                    <span>✂️ Chỉ xuất đoạn đã cắt (A → B)</span>
+                  </label>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                    <span style="font-size:0.74rem; color:var(--sg-text-3);">Cắt nhanh từ A:</span>
+                    <button type="button" class="tempo-preset-btn sg-num" style="padding:4px 9px; font-size:0.75rem;" onclick="applyQuickTrimDuration(30)">+30s</button>
+                    <button type="button" class="tempo-preset-btn sg-num" style="padding:4px 9px; font-size:0.75rem;" onclick="applyQuickTrimDuration(60)">+1p</button>
+                    <button type="button" class="tempo-preset-btn sg-num" style="padding:4px 9px; font-size:0.75rem;" onclick="applyQuickTrimDuration(90)">+1p30s</button>
+                    <button type="button" class="tempo-preset-btn sg-num" style="padding:4px 9px; font-size:0.75rem;" onclick="applyQuickTrimDuration(120)">+2p</button>
+                    <button type="button" class="tempo-preset-btn sg-num" style="padding:4px 9px; font-size:0.75rem;" onclick="applyQuickTrimDuration(180)">+3p</button>
+                  </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:0.78rem; color:var(--sg-text-2); white-space:nowrap;">Bắt đầu (A):</span>
+                    <input id="tempoStartInput" type="text" placeholder="00:00" onchange="onTrimInputChange()" class="sg-input sg-num" style="height:34px; padding:4px 10px; font-weight:700; text-align:center;" />
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:0.78rem; color:var(--sg-text-2); white-space:nowrap;">Kết thúc (B):</span>
+                    <input id="tempoEndInput" type="text" placeholder="01:30" onchange="onTrimInputChange()" class="sg-input sg-num" style="height:34px; padding:4px 10px; font-weight:700; text-align:center;" />
+                  </div>
+                </div>
+                <div id="tempoTrimSummary" class="sg-num" style="margin-top:8px; font-size:0.78rem; color:#FF8A4C;">
+                  Chế độ hiện tại: Xuất toàn bộ bài nhạc
+                </div>
+              </div>
+            </div>
+
+            <div class="tempo-export-bar">
+              <label class="tempo-lufs-label">
+                <input id="tempoNormalizeChk" type="checkbox" checked style="width:17px; height:17px; accent-color:#FF5500; flex-shrink:0;" />
+                <span>Cân bằng âm lượng chuẩn loa phòng tập (-14 LUFS)</span>
+              </label>
+
+              <div class="tempo-export-actions">
+                <select id="tempoFormatSelect" class="sg-input tempo-format-select">
+                  <option value="mp3">MP3 320kbps (Khuyên dùng)</option>
+                  <option value="m4a">M4A 256kbps (iPhone)</option>
+                  <option value="wav">WAV (Không nén)</option>
+                </select>
+                <button type="button" id="tempoRenderBtn" onclick="renderTempoTrack()" class="sg-btn-primary tempo-render-btn">
+                  Xuất &amp; Tải Về
+                </button>
+              </div>
+            </div>
+
+            <div id="tempoExportResult" class="hidden tempo-sub-box" style="margin-top:14px; border-color:rgba(34,197,94,0.35);">
+              <div class="tempo-export-done-row">
+                <div>
+                  <div style="color:var(--sg-success); font-weight:700; font-size:0.92rem;">✅ Đã xử lý xong bằng Rubberband DSP</div>
+                  <div id="tempoExportMeta" class="sg-num" style="color:var(--sg-text-2); font-size:0.82rem; margin-top:3px; word-break:break-word;"></div>
+                </div>
+                <a id="tempoDownloadLink" href="#" download class="sg-btn-primary tempo-dl-link">
+                  ⬇️ Tải Nhạc Về Máy
+                </a>
+              </div>
+              <audio id="tempoExportPreview" controls style="width:100%; height:36px; margin-top:10px;"></audio>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- END TAB 5 PANE -->
+
+    <!-- TAB 6 PANE: MÃ NETFLIX GIA ĐÌNH -->
+    <div id="suitePaneNetflix" class="suite-tab-pane hidden">
+      <div class="tool-card-shell nf-shell">
+        <div class="nf-head">
+          <div class="nf-brand">NETFLIX GIA ĐÌNH</div>
+          <div class="sg-pane-desc">Nhập Mã PIN mỗi lần lấy mã xác nhận hoặc link duyệt TV</div>
+        </div>
+
+        <div id="nfPinCard" class="nf-card">
+          <div style="font-size: 0.92rem; font-weight: 700; text-align: center; color: var(--sg-text); margin-bottom: 4px;">Nhập Mã PIN Gia Đình</div>
+          <input id="nfPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" name="nf_family_pin_once"
+            placeholder="••••" class="nf-pin-input" />
+          <div id="nfPinError" class="hidden" style="color:#F87171; font-size:0.84rem; text-align:center; margin-bottom:10px;"></div>
+          <button type="button" id="nfUnlockBtn" class="nf-unlock-btn" onclick="unlockNetflixCode()">
+            Mở Khóa &amp; Lấy Mã Ngay
+          </button>
+          <p style="color:var(--sg-text-3); font-size:0.76rem; text-align:center; margin:12px 0 0; line-height:1.45;">
+            Mã PIN không lưu trên trình duyệt và tự khóa khi đổi tab.
+          </p>
+        </div>
+
+        <div id="nfResultArea" class="hidden nf-card">
+          <div id="nfResultContent"></div>
+          <div id="nfGmailContent" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--sg-border);"></div>
+          <div style="display:flex; gap:8px; margin-top:14px;">
+            <button type="button" onclick="lockNetflixPane(true)" class="tempo-preset-btn" style="flex:1;justify-content:center;height:40px;">
+              Lấy lại mã
+            </button>
+            <button type="button" onclick="lockNetflixPane(false)" class="tempo-preset-btn" style="flex:1;justify-content:center;height:40px;border-color:rgba(229,9,20,0.4);color:#FCA5A5;">
+              Khóa lại
+            </button>
+          </div>
+          <div id="nfSyncInfo" class="sg-num" style="text-align:center; color:var(--sg-text-3); font-size:0.76rem; margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+    <!-- END TAB 6 PANE -->
+
+    <!-- TAB 7 PANE: YOUTUBE AI DIRECTOR STUDIO -->
+    <div id="suitePaneYoutube" class="suite-tab-pane hidden">
+      <style>
+        #tabBtnYoutube.active {
+          border-color: rgba(245, 185, 66, 0.55);
+          color: #fde68a;
+        }
+        #suitePaneYoutube .yt-studio-shell {
+          width: 100%;
+        }
+        @media (min-width: 1024px) {
+          #suitePaneYoutube .yt-studio-shell {
+            width: min(1440px, calc(100vw - 32px));
+            position: relative;
+            left: 50%;
+            transform: translateX(-50%);
+          }
+        }
+        #suitePaneYoutube .yt-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 14px;
+          margin-bottom: 10px;
+          border-radius: 12px;
+          background: #111827;
+          border: 1px solid #263248;
+        }
+        #suitePaneYoutube .yt-toolbar-left {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          font-weight: 700;
+          color: #f3f6fb;
+        }
+        #suitePaneYoutube .yt-status-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          font-size: 11.5px;
+          font-weight: 600;
+          background: #161f30;
+          border: 1px solid #263248;
+          color: #98a8c2;
+        }
+        #suitePaneYoutube .yt-status-chip.ok {
+          color: #86efac;
+          border-color: rgba(34, 197, 94, 0.4);
+          background: rgba(34, 197, 94, 0.12);
+        }
+        #suitePaneYoutube .yt-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #f5b942;
+        }
+        #suitePaneYoutube .yt-status-chip.ok .yt-dot {
+          background: #22c55e;
+        }
+        #suitePaneYoutube .yt-toolbar-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        #suitePaneYoutube .yt-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 7px 12px;
+          border-radius: 8px;
+          border: 1px solid #263248;
+          background: #161f30;
+          color: #e2e8f0;
+          font-size: 12.5px;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          transition: background-color 150ms ease, border-color 150ms ease;
+        }
+        #suitePaneYoutube .yt-btn:hover {
+          background: #1e2a3f;
+          border-color: #394b6b;
+        }
+        #suitePaneYoutube .yt-btn-primary {
+          background: #f5b942;
+          color: #0b0f17;
+          border-color: #f5b942;
+          font-weight: 700;
+        }
+        #suitePaneYoutube .yt-btn-primary:hover {
+          background: #ffd166;
+          border-color: #ffd166;
+        }
+        #suitePaneYoutube .yt-btn-tg {
+          background: #29a9ea;
+          color: #06131f;
+          border-color: #29a9ea;
+          font-weight: 700;
+        }
+        #suitePaneYoutube .yt-guide-drawer {
+          display: none;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          padding: 12px 14px;
+          margin-bottom: 10px;
+          border-radius: 12px;
+          background: #111827;
+          border: 1px solid #263248;
+        }
+        #suitePaneYoutube .yt-guide-drawer.open {
+          display: grid;
+        }
+        #suitePaneYoutube .yt-guide-col {
+          background: #0b0f17;
+          border: 1px solid #263248;
+          border-radius: 10px;
+          padding: 10px 12px;
+        }
+        #suitePaneYoutube .yt-guide-col h4 {
+          margin: 0 0 6px;
+          font-size: 13px;
+          color: #f5b942;
+        }
+        #suitePaneYoutube .yt-guide-col ul {
+          margin: 0;
+          padding-left: 17px;
+          font-size: 12.5px;
+          line-height: 1.55;
+          color: #cbd5e1;
+        }
+        #suitePaneYoutube .yt-iframe-wrap {
+          width: 100%;
+          border-radius: 14px;
+          overflow: hidden;
+          border: 1px solid #263248;
+          background: #0b0f17;
+        }
+        #suitePaneYoutube #ytStudioFrame {
+          width: 100%;
+          height: calc(100vh - 155px);
+          min-height: 700px;
+          max-height: 980px;
+          border: 0;
+          display: block;
+          background: #0b0f17;
+        }
+        @media (max-width: 768px) {
+          #suitePaneYoutube .yt-guide-drawer {
+            grid-template-columns: 1fr;
+          }
+          #suitePaneYoutube .yt-btn {
+            padding: 7px 10px;
+            font-size: 12px;
+          }
+          #suitePaneYoutube #ytStudioFrame {
+            height: 82vh;
+            min-height: 580px;
+          }
+        }
+      </style>
+
+      <div id="ytPinCardShell" class="tool-card-shell nf-shell">
+        <div class="nf-head">
+          <div class="nf-brand">STORYFORGE CREATOR HUB v4.2</div>
+          <div class="sg-pane-desc">Tự động hóa trọn gói với <strong>AI DeepSeek-V4.1-Flash</strong> + <strong>B-Roll YouTube CC-BY $0</strong> + <strong>Auto-Pilot sáng 07:30</strong> trên cả Web PC/ĐT lẫn <strong>@YTBDK_bot</strong>.</div>
+        </div>
+
+        <div id="ytPinCard" class="nf-card">
+          <div style="font-size: 0.92rem; font-weight: 700; text-align: center; color: var(--sg-text); margin-bottom: 4px;">Nhập Mã PIN Studio</div>
+          <input id="ytPinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" name="yt_studio_pin_once"
+            placeholder="••••" class="nf-pin-input" />
+          <div id="ytPinError" class="hidden" style="color:#F87171; font-size:0.84rem; text-align:center; margin-bottom:10px;"></div>
+          <button type="button" id="ytUnlockBtn" class="nf-unlock-btn">
+            Mở Khóa Creator Hub
+          </button>
+        </div>
+      </div>
+
+      <div id="ytStudioArea" class="yt-studio-shell hidden">
+        <div class="yt-toolbar">
+          <div class="yt-toolbar-left">
+            <span>StoryForge Creator Hub v4.2</span>
+            <span id="ytPcBadge" class="yt-status-chip ok"><span class="yt-dot"></span>Mini PC Sẵn Sàng</span>
+            <span id="ytTgBadge" class="yt-status-chip"><span class="yt-dot"></span>@YTBDK_bot</span>
+          </div>
+          <div class="yt-toolbar-actions">
+            <a id="ytOpenFullLink" href="/ytstudio/" target="_blank" rel="noopener" class="yt-btn yt-btn-primary">Mở Toàn Màn Hình ↗</a>
+            <a href="https://t.me/YTBDK_bot" target="_blank" rel="noopener" class="yt-btn yt-btn-tg">Bot Telegram @YTBDK_bot</a>
+            <button type="button" id="ytGuideBtn" class="yt-btn">Hướng Dẫn Nhanh</button>
+            <button type="button" id="ytLockBtn" class="yt-btn">Khóa PIN</button>
+          </div>
+        </div>
+        <div id="ytGuideDrawer" class="yt-guide-drawer">
+          <div class="yt-guide-col">
+            <h4>Cách 1 — Điện thoại qua @YTBDK_bot</h4>
+            <ul>
+              <li>Gõ <strong>/viet &lt;chủ đề&gt;</strong>: AI DeepSeek Flash viết sâu 6–7 cảnh (~70s) + tự gắn B-Roll CC-BY.</li>
+              <li><strong>07:30 mỗi sáng:</strong> bot tự gửi Top 3 chủ đề Radar bùng nổ; bấm chọn để AI viết ngay.</li>
+              <li>Duyệt bản Song ngữ xong bấm <strong>✅ Duyệt → Xuất EN + Bìa + Nháp YT</strong>.</li>
+            </ul>
+          </div>
+          <div class="yt-guide-col">
+            <h4>Cách 2 — Web PC / Điện thoại (duyk.id.vn)</h4>
+            <ul>
+              <li><strong>1. Tổng Quan:</strong> xem thẻ tập, trạng thái kết nối, tạo tập mới hoặc xóa tập.</li>
+              <li><strong>2. Biên Tập:</strong> sửa lời thoại song ngữ, tìm 8 ảnh/Video B-Roll, kéo sắp xếp cảnh.</li>
+              <li><strong>3. Xuất &amp; Đăng:</strong> xuất MP4 -14 LUFS, tạo bìa 1280×720, copy SEO hoặc up Private.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="yt-iframe-wrap">
+          <iframe id="ytStudioFrame" title="StoryForge Creator Hub v4.0" loading="lazy" allow="clipboard-write"></iframe>
+        </div>
+      </div>
+    </div>
+    <!-- END TAB 7 PANE -->
+
+    <!-- LIGHTBOX MODAL: FULLSCREEN QR CODE -->
+    <div class="suite-qr-modal-overlay" id="suiteQrModal" onclick="if(event.target===this)closeSuiteQRModal()">
+      <div class="suite-qr-modal-box">
+        <button type="button" class="btn-close-qr-modal" onclick="closeSuiteQRModal()">×</button>
+        <h3 style="color:#fff;font-size:1.2rem;font-weight:700;margin-bottom:6px;">Quét Mã QR Để Gửi File</h3>
+        <p style="color:var(--sg-text-2);font-size:0.84rem;">Mã phòng nhận: <strong id="suiteQrModalCode" style="color:var(--sg-accent);">...</strong></p>
+
+        <div class="modal-qr-canvas-wrap">
+          <div id="suiteQrModalCanvas"></div>
+        </div>
+
+        <p style="color:var(--sg-text-2);font-size:0.80rem;margin-top:10px;">
+          Mở Camera (iPhone, Android) hoặc Zalo quét mã QR trên để gửi video và file trực tiếp sang thiết bị này.
+        </p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+  <!-- SITE FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-container">
+      <div class="sg-footer-bar">
+        <div class="sg-footer-meta">
+          <strong>DuyK Studio Hub</strong>
+          <span>·</span>
+          <span>Hệ thống phòng tập StyleFit Hải Phòng</span>
+        </div>
+        <div class="sg-footer-links">
+          <a href="https://stylefit.vn" class="accent">Trang chủ StyleFit.vn</a>
+          <a href="https://stylefit-hp.netlify.app" target="_blank" rel="noopener">Cổng Hội Viên</a>
+          <a href="https://zalo.me/0559669169" target="_blank" rel="noopener" class="sg-num">Zalo hỗ trợ: 0559.669.169</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MOBILE FLOATING QUICK ACTION BAR -->
+  <div id="mobileQuickBar" class="mobile-quick-bar">
+    <div class="quick-bar-inner">
+      <a href="#ghep-nhac" class="btn-quick-tool" onclick="switchSuiteTab('sync')">
+        <span>🎵</span> <span>Ghép Nhạc</span>
+      </a>
+      <a href="#power-up" class="btn-quick-tool" onclick="switchSuiteTab('powerup')" style="border-color:rgba(255,85,0,0.45);color:#FF8A4C;">
+        <span>⚡</span> <span>Power Up</span>
+      </a>
+      <a href="#netflix" class="btn-quick-lead" onclick="switchSuiteTab('netflix')" style="background:linear-gradient(135deg,#E50914,#B20710);">
+        <span>🎬</span> <span>Mã Netflix</span>
+      </a>
+      <a href="https://zalo.me/0559669169" target="_blank" class="btn-quick-zalo" title="Chat Zalo HLV DuyK">
+        💬
+      </a>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="qrcode.min.js"></script>
+  <script src="peerjs.min.js"></script>
+  <script src="sync-engine.js?v=6.5"></script>
+  <script src="app.js?v=7.5"></script>
+  <script src="drop-hub.js?v=1.1"></script>
+  <script>
+    (function () {
+      let nfAutoLockTimer = null;
+
+      function escapeNfHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function clearNfError() {
+        const err = document.getElementById("nfPinError");
+        if (err) {
+          err.textContent = "";
+          err.classList.add("hidden");
+        }
+      }
+
+      function showNfError(msg) {
+        const err = document.getElementById("nfPinError");
+        if (err) {
+          err.textContent = msg;
+          err.classList.remove("hidden");
+        }
+      }
+
+      function lockNetflixPane(focusInput = false) {
+        if (nfAutoLockTimer) {
+          clearTimeout(nfAutoLockTimer);
+          nfAutoLockTimer = null;
+        }
+        const pinInput = document.getElementById("nfPinInput");
+        const pinCard = document.getElementById("nfPinCard");
+        const resArea = document.getElementById("nfResultArea");
+        const resContent = document.getElementById("nfResultContent");
+        const gmailContent = document.getElementById("nfGmailContent");
+        const syncInfo = document.getElementById("nfSyncInfo");
+
+        if (pinInput) pinInput.value = "";
+        clearNfError();
+        if (resArea) resArea.classList.add("hidden");
+        if (resContent) resContent.innerHTML = "";
+        if (gmailContent) {
+          gmailContent.innerHTML = "";
+          gmailContent.classList.add("hidden");
+        }
+        if (syncInfo) syncInfo.textContent = "";
+        if (pinCard) pinCard.classList.remove("hidden");
+        if (focusInput && pinInput) setTimeout(() => pinInput.focus(), 60);
+      }
+      window.lockNetflixPane = lockNetflixPane;
+
+      window.copyNetflixCode = function (code, btn) {
+        navigator.clipboard.writeText(code).then(() => {
+          const old = btn.textContent;
+          btn.textContent = "Đã sao chép mã " + code;
+          setTimeout(() => { btn.textContent = old; }, 2000);
+        });
+      };
+
+      async function unlockNetflixCode() {
+        const pinInput = document.getElementById("nfPinInput");
+        const btn = document.getElementById("nfUnlockBtn");
+        const pin = (pinInput ? pinInput.value : "").trim();
+        if (!pin) {
+          showNfError("Vui lòng nhập mã PIN gia đình.");
+          if (pinInput) pinInput.focus();
+          return;
+        }
+        clearNfError();
+        if (pinInput) pinInput.value = "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Đang kiểm tra PIN...";
+        }
+
+        try {
+          const res = await fetch("/api/netflix/data", {
+            headers: { "X-Family-Pin": pin },
+            cache: "no-store"
+          });
+
+          if (res.status === 401) {
+            showNfError("Mã PIN không đúng, vui lòng nhập lại.");
+            if (pinInput) pinInput.focus();
+            return;
+          }
+          if (!res.ok) {
+            showNfError("Không kết nối được máy chủ mã Netflix (HTTP " + res.status + ").");
+            return;
+          }
+
+          const data = await res.json();
+          const resContent = document.getElementById("nfResultContent");
+          const gmailEl = document.getElementById("nfGmailContent");
+          const nf = data.netflix;
+
+          if (!nf) {
+            resContent.innerHTML =
+              '<div style="text-align:center;color:#A1A1AA;padding:12px 4px;line-height:1.6;">' +
+              'Hiện chưa có mã hoặc yêu cầu duyệt TV mới nào trong 15 phút qua.<br><br>' +
+              'Khi TV hỏi mã, bấm <b>"Gửi Email"</b> rồi đợi 5–10 giây sau đó nhập lại PIN để lấy mã.' +
+              "</div>";
+          } else {
+            const ageMin = Math.floor((Date.now() - nf.createdAt) / 60000);
+            const remainMin = Math.max(0, 15 - ageMin);
+            const timeStr = new Date(nf.createdAt).toLocaleTimeString("vi-VN", { hour12: false });
+            let html =
+              '<div style="display:inline-block;background:rgba(34,197,94,0.12);color:#4ADE80;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:10px;">Mã mới (còn ~' +
+              remainMin +
+              " phút)</div>";
+            html +=
+              '<div style="font-size:13px;color:#A1A1AA;line-height:1.5;margin-bottom:12px;"><b>Tiêu đề:</b> ' +
+              escapeNfHtml(nf.subject) +
+              "<br><b>Nhận lúc:</b> " +
+              timeStr +
+              "</div>";
+            if (nf.code) {
+              html +=
+                '<div style="background:#09090B;border:1px solid rgba(229,9,20,0.45);border-radius:10px;padding:16px 10px;text-align:center;margin:12px 0;">' +
+                '<div style="font-size:11px;color:#A1A1AA;margin-bottom:6px;letter-spacing:0.06em;">MÃ XÁC NHẬN 4 SỐ</div>' +
+                '<div class="sg-num" style="font-size:40px;font-weight:800;letter-spacing:10px;color:#fff;padding-left:10px;">' +
+                escapeNfHtml(nf.code) +
+                "</div></div>";
+              html +=
+                '<button type="button" onclick="copyNetflixCode(\'' +
+                escapeNfHtml(nf.code) +
+                '\', this)" style="display:block;width:100%;height:42px;border:1px solid rgba(255,255,255,0.14);border-radius:8px;background:#18181D;color:#fff;font-weight:600;cursor:pointer;margin-bottom:8px;">Sao chép mã ' +
+                escapeNfHtml(nf.code) +
+                "</button>";
+            }
+            if (nf.link) {
+              html +=
+                '<a href="' +
+                escapeNfHtml(nf.link) +
+                '" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;padding:8px 12px;line-height:1.3;border-radius:8px;background:#E50914;color:#fff;font-weight:700;text-align:center;text-decoration:none;">Bấm vào đây để duyệt TV / Hộ gia đình</a>';
+            }
+            resContent.innerHTML = html;
+          }
+
+          if (data.gmailForwarding) {
+            const gf = data.gmailForwarding;
+            let gh = '<div style="font-weight:700;color:#38BDF8;margin-bottom:8px;">Xác nhận chuyển tiếp Gmail</div>';
+            if (gf.code) gh += '<div style="font-size:13px;color:#D4D4D8;">Mã: <b class="sg-num" style="color:#fff;font-size:16px;">' + escapeNfHtml(gf.code) + "</b></div>";
+            if (gf.link) gh += '<a href="' + escapeNfHtml(gf.link) + '" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;padding:10px;border-radius:8px;background:#18181D;border:1px solid rgba(255,255,255,0.14);color:#fff;text-align:center;text-decoration:none;font-weight:600;">Mở link xác minh Gmail</a>';
+            gmailEl.innerHTML = gh;
+            gmailEl.classList.remove("hidden");
+          }
+
+          document.getElementById("nfPinCard").classList.add("hidden");
+          document.getElementById("nfResultArea").classList.remove("hidden");
+          document.getElementById("nfSyncInfo").textContent =
+            "Đã lấy lúc " + new Date().toLocaleTimeString("vi-VN", { hour12: false }) + " · Tự khóa sau 3 phút";
+
+          nfAutoLockTimer = setTimeout(() => lockNetflixPane(false), 180000);
+        } catch (e) {
+          showNfError("Lỗi kết nối mạng khi kiểm tra mã Netflix.");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Mở Khóa & Lấy Mã Ngay";
+          }
+        }
+      }
+      window.unlockNetflixCode = unlockNetflixCode;
+
+      const origSwitch = window.switchSuiteTab;
+      window.switchSuiteTab = function (tabKey, btn, autoScroll = false) {
+        lockNetflixPane(tabKey === "netflix");
+        if (typeof origSwitch === "function") {
+          origSwitch(tabKey, btn, autoScroll);
+        }
+        const tabNf = document.getElementById("tabBtnNetflix");
+        const paneNf = document.getElementById("suitePaneNetflix");
+        const tabTempo = document.getElementById("tabBtnTempo");
+        const paneTempo = document.getElementById("suitePaneTempo");
+        const tabYt = document.getElementById("tabBtnYoutube");
+        const paneYt = document.getElementById("suitePaneYoutube");
+        if (tabNf) tabNf.classList.toggle("active", tabKey === "netflix");
+        if (paneNf) {
+          paneNf.classList.toggle("hidden", tabKey !== "netflix");
+          paneNf.classList.toggle("active", tabKey === "netflix");
+        }
+        if (tabYt) tabYt.classList.toggle("active", tabKey === "youtube");
+        if (paneYt) {
+          paneYt.classList.toggle("hidden", tabKey !== "youtube");
+          paneYt.classList.toggle("active", tabKey === "youtube");
+        }
+        if (tabKey === "youtube" && typeof window.initYoutubeStudioTab === "function") {
+          window.initYoutubeStudioTab();
+        }
+        if (tabTempo) tabTempo.classList.toggle("active", tabKey === "tempo");
+        if (paneTempo) {
+          paneTempo.classList.toggle("hidden", tabKey !== "tempo");
+          paneTempo.classList.toggle("active", tabKey === "tempo");
+        }
+        document.querySelectorAll(".desktop-nav .nav-link[data-tab], .drawer-nav .drawer-tool-link[data-tab]").forEach((el) => {
+          el.classList.toggle("active", el.getAttribute("data-tab") === tabKey);
+        });
+      };
+
+      const drawerBackdrop = document.getElementById("mobileDrawerBackdrop");
+      const drawerBox = document.getElementById("mobileDrawer");
+      const origCloseDrawer = window.closeMobileDrawer;
+      window.closeMobileDrawer = function () {
+        if (typeof origCloseDrawer === "function") origCloseDrawer();
+        if (drawerBackdrop) drawerBackdrop.classList.remove("open");
+      };
+      document.getElementById("btnMobileMenuToggle")?.addEventListener("click", function () {
+        if (drawerBackdrop) drawerBackdrop.classList.add("open");
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && drawerBox && drawerBox.classList.contains("open")) {
+          window.closeMobileDrawer();
+        }
+      });
+
+      document.getElementById("nfPinInput")?.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") unlockNetflixCode();
+      });
+
+      function checkNetflixRoute() {
+        if (window.location.hash === "#netflix" || window.location.pathname === "/netflix") {
+          window.switchSuiteTab("netflix", null, true);
+        } else if (window.location.hash === "#youtube" || window.location.pathname === "/youtube") {
+          window.switchSuiteTab("youtube", null, true);
+        } else if (window.location.hash === "#chinh-tempo" || window.location.hash === "#tempo") {
+          window.switchSuiteTab("tempo", null, true);
+        }
+      }
+
+      (function setupYoutubeStudioTab() {
+        let ytInitialized = false;
+        const pinShell = document.getElementById("ytPinCardShell");
+        const studioArea = document.getElementById("ytStudioArea");
+        const pinInput = document.getElementById("ytPinInput");
+        const pinError = document.getElementById("ytPinError");
+        const unlockBtn = document.getElementById("ytUnlockBtn");
+        const lockBtn = document.getElementById("ytLockBtn");
+        const guideBtn = document.getElementById("ytGuideBtn");
+        const guideDrawer = document.getElementById("ytGuideDrawer");
+        const tgBadge = document.getElementById("ytTgBadge");
+        const frame = document.getElementById("ytStudioFrame");
+        const fullLink = document.getElementById("ytOpenFullLink");
+
+        function setYtError(msg) {
+          if (!pinError) return;
+          pinError.textContent = msg || "";
+          pinError.classList.toggle("hidden", !msg);
+        }
+
+        async function refreshOuterTgStatus(token) {
+          if (!tgBadge) return;
+          try {
+            const headers = token ? { "X-Studio-Token": token } : {};
+            const res = await fetch("/ytstudio/api/telegram/status", { headers });
+            if (!res.ok) return;
+            const st = await res.json();
+            if (st.chat_linked) {
+              tgBadge.classList.add("ok");
+              tgBadge.innerHTML = '<span class="yt-dot"></span>@YTBDK_bot Đã Nối';
+            } else {
+              tgBadge.classList.remove("ok");
+              tgBadge.innerHTML = '<span class="yt-dot"></span>@YTBDK_bot Chờ PIN';
+            }
+          } catch (_) {}
+        }
+
+        function openStudioWithToken(token) {
+          const qs = token ? ("?token=" + encodeURIComponent(token)) : "";
+          const targetUrl = "/ytstudio/" + qs;
+          if (fullLink) fullLink.href = targetUrl;
+          if (frame && frame.getAttribute("src") !== targetUrl) {
+            frame.src = targetUrl;
+          }
+          if (pinShell) pinShell.classList.add("hidden");
+          if (studioArea) studioArea.classList.remove("hidden");
+          refreshOuterTgStatus(token);
+        }
+
+        function showYtPinGate(msg) {
+          setYtError(msg);
+          if (studioArea) studioArea.classList.add("hidden");
+          if (pinShell) pinShell.classList.remove("hidden");
+          if (frame) frame.removeAttribute("src");
+        }
+
+        async function unlockYoutubeStudio() {
+          const pin = (pinInput && pinInput.value || "").trim();
+          if (!pin) {
+            setYtError("Vui lòng nhập mã PIN.");
+            return;
+          }
+          if (unlockBtn) unlockBtn.disabled = true;
+          setYtError("");
+          try {
+            const res = await fetch("/ytstudio/api/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pin })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+              setYtError(data.error || "Mã PIN không đúng hoặc Mini PC chưa bật kết nối.");
+              return;
+            }
+            try { sessionStorage.setItem("sf_studio_token", data.token); } catch (_) {}
+            if (pinInput) pinInput.value = "";
+            openStudioWithToken(data.token);
+          } catch (_) {
+            setYtError("Không kết nối được tới máy chủ Studio.");
+          } finally {
+            if (unlockBtn) unlockBtn.disabled = false;
+          }
+        }
+
+        async function lockYoutubeStudio() {
+          try { await fetch("/ytstudio/api/auth/logout", { method: "POST" }); } catch (_) {}
+          try { sessionStorage.removeItem("sf_studio_token"); } catch (_) {}
+          showYtPinGate("");
+        }
+
+        window.initYoutubeStudioTab = async function () {
+          if (ytInitialized && studioArea && !studioArea.classList.contains("hidden")) return;
+          ytInitialized = true;
+          let savedTok = "";
+          try { savedTok = sessionStorage.getItem("sf_studio_token") || ""; } catch (_) {}
+          try {
+            const headers = savedTok ? { "X-Studio-Token": savedTok } : {};
+            const res = await fetch("/ytstudio/api/auth/status", { headers });
+            if (res.status === 503) {
+              showYtPinGate("Mini PC ở nhà chưa bật Chay_He_Thong_Tu_Xa.bat.");
+              return;
+            }
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.authenticated) {
+              openStudioWithToken(savedTok);
+              return;
+            }
+          } catch (_) {}
+          showYtPinGate("");
+        };
+
+        if (unlockBtn) unlockBtn.addEventListener("click", unlockYoutubeStudio);
+        if (pinInput) {
+          pinInput.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") unlockYoutubeStudio();
+          });
+        }
+        if (guideBtn && guideDrawer) {
+          guideBtn.addEventListener("click", function () {
+            guideDrawer.classList.toggle("open");
+          });
+        }
+        if (lockBtn) lockBtn.addEventListener("click", lockYoutubeStudio);
+      })();
+      document.addEventListener("DOMContentLoaded", checkNetflixRoute);
+      window.addEventListener("hashchange", checkNetflixRoute);
+    })();
+
+    // =========================================================================
+    // DUYK TEMPO / BPM STUDIO CONTROLLER
+    // =========================================================================
+    (function () {
+      let tempoSessionId = null;
+      let tempoDurationSec = 0;
+      let tapTimestamps = [];
+      let loopA = null;
+      let loopB = null;
+      let loopEnabled = false;
+
+      function setTempoStatus(msg, isError = false) {
+        const el = document.getElementById("tempoStatusMsg");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isError ? "#F87171" : "#4ADE80";
+        el.classList.remove("hidden");
+      }
+
+      function fmtSec(sec) {
+        if (sec == null || !isFinite(sec) || sec < 0) return "--:--";
+        const total = Math.floor(sec);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h > 0) {
+          return String(h) + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+        return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+      }
+
+      function parseTimeInput(raw) {
+        const str = String(raw || "").trim();
+        if (!str) return null;
+        if (/^\d+(\.\d+)?$/.test(str)) return Math.max(0, parseFloat(str));
+        const parts = str.split(":").map(p => Number(p.trim()));
+        if (parts.some(n => !isFinite(n) || n < 0)) return null;
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        return null;
+      }
+
+      function updateTrimSummary() {
+        const chk = document.getElementById("tempoTrimChk");
+        const sumEl = document.getElementById("tempoTrimSummary");
+        if (!sumEl) return;
+        const ratio = parseFloat(document.getElementById("tempoSpeedSlider")?.value || "1") || 1;
+
+        if (!chk || !chk.checked) {
+          const totalStr = tempoDurationSec > 0 ? ` (${fmtSec(tempoDurationSec)})` : "";
+          sumEl.textContent = `Chế độ hiện tại: Xuất toàn bộ bài nhạc${totalStr}`;
+          sumEl.style.color = "var(--sg-text-3)";
+          return;
+        }
+
+        const start = loopA !== null ? loopA : 0;
+        const end = loopB !== null ? loopB : (tempoDurationSec > 0 ? tempoDurationSec : null);
+        if (end !== null && end > start + 0.5) {
+          const rawLen = end - start;
+          const outLen = rawLen / ratio;
+          sumEl.textContent = `✂️ Sẽ cắt đoạn ${fmtSec(start)} → ${fmtSec(end)} (độ dài gốc ${fmtSec(rawLen)} · sau chỉnh tempo ~${fmtSec(outLen)})`;
+          sumEl.style.color = "#FF8A4C";
+        } else if (end === null && start > 0) {
+          sumEl.textContent = `✂️ Sẽ cắt từ ${fmtSec(start)} đến hết bài`;
+          sumEl.style.color = "#FF8A4C";
+        } else {
+          sumEl.textContent = "⚠️ Vui lòng chọn điểm Kết thúc (B) lớn hơn điểm Bắt đầu (A).";
+          sumEl.style.color = "#F87171";
+        }
+      }
+      window.updateTrimSummary = updateTrimSummary;
+
+      function syncTrimUiFields() {
+        const la = document.getElementById("loopALabel");
+        const lb = document.getElementById("loopBLabel");
+        const startIn = document.getElementById("tempoStartInput");
+        const endIn = document.getElementById("tempoEndInput");
+        if (la) la.textContent = loopA !== null ? fmtSec(loopA) : "--:--";
+        if (lb) lb.textContent = loopB !== null ? fmtSec(loopB) : "--:--";
+        if (startIn) startIn.value = loopA !== null ? fmtSec(loopA) : "";
+        if (endIn) endIn.value = loopB !== null ? fmtSec(loopB) : "";
+        updateTrimSummary();
+      }
+
+      async function analyzeTempoSource(explicitUrl = null) {
+        const fileEl = document.getElementById("tempoFileInput");
+        const urlEl = document.getElementById("tempoUrlInput");
+        const btn = document.getElementById("tempoAnalyzeBtn");
+        const urlVal = (explicitUrl !== null ? explicitUrl : (urlEl ? urlEl.value : "")).trim();
+        const fileObj = fileEl && fileEl.files && fileEl.files[0];
+
+        if (!fileObj && !urlVal) {
+          setTempoStatus("Vui lòng chọn file nhạc hoặc dán link YouTube/SoundCloud trước.", true);
+          return;
+        }
+
+        const fd = new FormData();
+        if (fileObj && explicitUrl === null) {
+          fd.append("file", fileObj);
+          setTempoStatus("Đang tải file lên và đo BPM tự động...");
+        } else {
+          fd.append("url", urlVal);
+          setTempoStatus("Đang tải âm thanh từ link & đo BPM tự động (5–15 giây)...");
+        }
+
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch("/api/tempo/analyze", { method: "POST", body: fd });
+          const rawText = await res.text();
+          let data;
+          try { data = JSON.parse(rawText); } catch { throw new Error("Máy chủ phản hồi không hợp lệ (HTTP " + res.status + ")."); }
+          if (!res.ok || !data.ok) throw new Error(data.detail || "Không phân tích được bài nhạc.");
+
+          tempoSessionId = data.sessionId;
+          tempoDurationSec = Number(data.durationSec || 0);
+          document.getElementById("tempoTrackTitle").textContent = data.filename;
+          const durBadge = document.getElementById("tempoDurationBadge");
+          if (durBadge) durBadge.textContent = "Tổng thời lượng: " + (tempoDurationSec > 0 ? fmtSec(tempoDurationSec) : "--:--");
+          document.getElementById("tempoOrigBpmInput").value = data.bpm;
+          document.getElementById("tempoTargetBpmInput").value = data.bpm;
+          document.getElementById("tempoSpeedSlider").value = "1.00";
+          document.getElementById("tempoDeck").classList.remove("hidden");
+          document.getElementById("tempoExportResult").classList.add("hidden");
+
+          const audio = document.getElementById("tempoAudioPreview");
+          audio.src = data.previewUrl;
+          audio.preservesPitch = true;
+          audio.mozPreservesPitch = true;
+          audio.webkitPreservesPitch = true;
+          audio.playbackRate = 1.0;
+
+          clearLoopAB();
+          onTempoSliderChange();
+          setTempoStatus(`Đã nạp "${data.filename}" · BPM gốc: ${data.bpm} BPM · Thời lượng: ${fmtSec(tempoDurationSec)}`);
+        } catch (err) {
+          setTempoStatus(err.message || "Lỗi phân tích BPM.", true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+      window.analyzeTempoSource = analyzeTempoSource;
+
+      document.getElementById("tempoFileInput")?.addEventListener("change", function () {
+        if (this.files && this.files[0]) analyzeTempoSource(null);
+      });
+
+      window.sendDownloaderToTempo = function () {
+        const dlUrl = (document.getElementById("downloaderUrlInput")?.value || "").trim();
+        if (!dlUrl) return;
+        document.getElementById("tempoUrlInput").value = dlUrl;
+        window.switchSuiteTab("tempo", null, true);
+        analyzeTempoSource(dlUrl);
+      };
+
+      window.onTempoSliderChange = function () {
+        const ratio = parseFloat(document.getElementById("tempoSpeedSlider").value || "1");
+        const origBpm = parseFloat(document.getElementById("tempoOrigBpmInput").value || "128");
+        const targetBpm = Math.round(origBpm * ratio * 10) / 10;
+        document.getElementById("tempoTargetBpmInput").value = targetBpm;
+        document.getElementById("tempoDisplayLabel").textContent = `${targetBpm} BPM (${ratio.toFixed(2)}x)`;
+
+        const audio = document.getElementById("tempoAudioPreview");
+        if (audio) {
+          audio.preservesPitch = true;
+          audio.playbackRate = Math.max(0.5, Math.min(2.0, ratio));
+        }
+        updateTrimSummary();
+      };
+
+      window.syncSpeedFromTargetBpm = function () {
+        const origBpm = parseFloat(document.getElementById("tempoOrigBpmInput").value || "128");
+        const targetBpm = parseFloat(document.getElementById("tempoTargetBpmInput").value || "128");
+        if (origBpm <= 0 || targetBpm <= 0) return;
+        const ratio = Math.max(0.70, Math.min(1.35, targetBpm / origBpm));
+        document.getElementById("tempoSpeedSlider").value = ratio.toFixed(2);
+        document.getElementById("tempoDisplayLabel").textContent = `${targetBpm} BPM (${ratio.toFixed(2)}x)`;
+        const audio = document.getElementById("tempoAudioPreview");
+        if (audio) {
+          audio.preservesPitch = true;
+          audio.playbackRate = ratio;
+        }
+        updateTrimSummary();
+      };
+
+      window.applyTempoSpeed = function (ratio, btn) {
+        document.querySelectorAll(".tempo-preset-btn").forEach(b => b.classList.remove("active"));
+        if (btn) btn.classList.add("active");
+        document.getElementById("tempoSpeedSlider").value = ratio.toFixed(2);
+        onTempoSliderChange();
+      };
+
+      window.applyTempoBpm = function (bpm, btn) {
+        document.querySelectorAll(".tempo-preset-btn").forEach(b => b.classList.remove("active"));
+        if (btn) btn.classList.add("active");
+        document.getElementById("tempoTargetBpmInput").value = bpm;
+        syncSpeedFromTargetBpm();
+      };
+
+      window.onPitchSliderChange = function () {
+        const s = parseFloat(document.getElementById("tempoPitchSlider").value || "0");
+        const label = s === 0 ? "0 nửa cung (Giữ gốc)" : (s > 0 ? `+${s} nửa cung` : `${s} nửa cung`);
+        document.getElementById("pitchDisplayLabel").textContent = label;
+      };
+
+      window.resetPitch = function () {
+        document.getElementById("tempoPitchSlider").value = "0";
+        onPitchSliderChange();
+      };
+
+      window.tapTempoBpm = function () {
+        const now = performance.now();
+        if (tapTimestamps.length && now - tapTimestamps[tapTimestamps.length - 1] > 2500) {
+          tapTimestamps = [];
+        }
+        tapTimestamps.push(now);
+        if (tapTimestamps.length > 8) tapTimestamps.shift();
+        if (tapTimestamps.length >= 2) {
+          let sum = 0;
+          for (let i = 1; i < tapTimestamps.length; i++) sum += tapTimestamps[i] - tapTimestamps[i - 1];
+          const avgMs = sum / (tapTimestamps.length - 1);
+          const bpm = Math.round((60000 / avgMs) * 10) / 10;
+          document.getElementById("tapBpmVal").textContent = bpm;
+          if (tapTimestamps.length >= 4) {
+            document.getElementById("tempoOrigBpmInput").value = bpm;
+            syncSpeedFromTargetBpm();
+          }
+        }
+      };
+
+      window.setLoopPoint = function (which) {
+        const audio = document.getElementById("tempoAudioPreview");
+        if (!audio) return;
+        const t = Math.max(0, audio.currentTime || 0);
+        if (which === "A") {
+          loopA = t;
+          if (loopB !== null && loopB <= loopA) loopB = null;
+        } else {
+          loopB = t;
+          if (loopA === null) loopA = 0;
+        }
+        const chk = document.getElementById("tempoTrimChk");
+        if (chk) chk.checked = true;
+        syncTrimUiFields();
+      };
+
+      window.onTrimInputChange = function () {
+        const sVal = parseTimeInput(document.getElementById("tempoStartInput")?.value);
+        const eVal = parseTimeInput(document.getElementById("tempoEndInput")?.value);
+        loopA = sVal !== null ? sVal : null;
+        loopB = eVal !== null ? eVal : null;
+        if (tempoDurationSec > 0 && loopB !== null && loopB > tempoDurationSec) {
+          loopB = tempoDurationSec;
+        }
+        const chk = document.getElementById("tempoTrimChk");
+        if (chk && (loopA !== null || loopB !== null)) chk.checked = true;
+        syncTrimUiFields();
+      };
+
+      window.applyQuickTrimDuration = function (durSec) {
+        const audio = document.getElementById("tempoAudioPreview");
+        if (loopA === null) {
+          loopA = Math.max(0, audio ? (audio.currentTime || 0) : 0);
+        }
+        let targetEnd = loopA + durSec;
+        if (tempoDurationSec > 0 && targetEnd > tempoDurationSec) {
+          targetEnd = tempoDurationSec;
+        }
+        loopB = targetEnd;
+        const chk = document.getElementById("tempoTrimChk");
+        if (chk) chk.checked = true;
+        syncTrimUiFields();
+      };
+
+      window.playTrimSegment = function () {
+        const audio = document.getElementById("tempoAudioPreview");
+        if (!audio) return;
+        const start = loopA !== null ? loopA : 0;
+        audio.currentTime = start;
+        if (loopB !== null && loopB > start) {
+          loopEnabled = true;
+          const btn = document.getElementById("loopToggleBtn");
+          if (btn) {
+            btn.textContent = "Lặp A–B: BẬT";
+            btn.classList.add("active");
+          }
+        }
+        audio.play().catch(() => {});
+      };
+
+      window.toggleLoopAB = function () {
+        loopEnabled = !loopEnabled;
+        const btn = document.getElementById("loopToggleBtn");
+        if (btn) {
+          btn.textContent = loopEnabled ? "Lặp A–B: BẬT" : "Lặp A–B: TẮT";
+          btn.classList.toggle("active", loopEnabled);
+        }
+      };
+
+      window.clearLoopAB = function () {
+        loopA = null;
+        loopB = null;
+        loopEnabled = false;
+        const chk = document.getElementById("tempoTrimChk");
+        if (chk) chk.checked = false;
+        const btn = document.getElementById("loopToggleBtn");
+        if (btn) {
+          btn.textContent = "Lặp A–B: TẮT";
+          btn.classList.remove("active");
+        }
+        syncTrimUiFields();
+      };
+
+      document.getElementById("tempoAudioPreview")?.addEventListener("timeupdate", function () {
+        if (loopEnabled && loopA !== null && loopB !== null && loopB > loopA && this.currentTime >= loopB) {
+          this.currentTime = loopA;
+        }
+      });
+
+      window.renderTempoTrack = async function () {
+        if (!tempoSessionId) return setTempoStatus("Vui lòng nạp bài nhạc trước khi xuất.", true);
+        const btn = document.getElementById("tempoRenderBtn");
+        const origBpm = parseFloat(document.getElementById("tempoOrigBpmInput").value || "128");
+        const targetBpm = parseFloat(document.getElementById("tempoTargetBpmInput").value || "128");
+        const semitones = parseFloat(document.getElementById("tempoPitchSlider").value || "0");
+        const normalizeLoudness = document.getElementById("tempoNormalizeChk").checked;
+        const outFormat = document.getElementById("tempoFormatSelect").value;
+        const trimChecked = Boolean(document.getElementById("tempoTrimChk")?.checked);
+
+        const payload = {
+          sessionId: tempoSessionId,
+          origBpm,
+          targetBpm,
+          semitones,
+          normalizeLoudness,
+          outFormat,
+        };
+
+        if (trimChecked) {
+          const startVal = loopA !== null ? loopA : 0;
+          const endVal = loopB !== null ? loopB : (tempoDurationSec > 0 ? tempoDurationSec : null);
+          if (endVal !== null && endVal <= startVal + 0.5) {
+            return setTempoStatus("Điểm kết thúc (B) phải lớn hơn điểm bắt đầu (A) ít nhất 1 giây.", true);
+          }
+          payload.startSec = startVal;
+          if (endVal !== null) payload.endSec = endVal;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Đang gửi yêu cầu...";
+        document.getElementById("tempoExportResult").classList.add("hidden");
+        setTempoStatus(trimChecked ? "Đang cắt đoạn và xử lý tempo bằng Rubberband DSP..." : "Đang xử lý cả bài bằng Rubberband DSP (chạy nền, không lo ngắt kết nối)...");
+
+        try {
+          const res = await fetch("/api/tempo/render", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const rawText = await res.text();
+          let initData;
+          try { initData = JSON.parse(rawText); } catch { throw new Error("Máy chủ phản hồi lỗi (HTTP " + res.status + ")."); }
+          if (!res.ok || !initData.ok) throw new Error(initData.detail || "Không khởi tạo được tiến trình xuất file.");
+
+          const jobId = initData.jobId;
+          let finalData = initData;
+
+          if (jobId) {
+            const startedAt = Date.now();
+            while (true) {
+              await new Promise(r => setTimeout(r, 1500));
+              const secWait = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+              btn.textContent = `Đang xử lý... (${secWait}s)`;
+              const stRes = await fetch(`/api/tempo/status/${jobId}`, { cache: "no-store" });
+              const stText = await stRes.text();
+              let stData;
+              try { stData = JSON.parse(stText); } catch { continue; }
+              if (!stRes.ok || !stData.ok) {
+                throw new Error(stData.detail || "Lỗi khi kiểm tra tiến trình xuất nhạc.");
+              }
+              if (stData.status === "done") {
+                finalData = stData;
+                break;
+              }
+              if (stData.status === "error") {
+                throw new Error(stData.error || "FFmpeg xử lý thất bại.");
+              }
+              if (secWait > 600) {
+                throw new Error("Quá thời gian xử lý tối đa (10 phút). Hãy thử cắt đoạn ngắn hơn.");
+              }
+            }
+          }
+
+          const trimInfo = finalData.trimLabel ? ` · Đoạn cắt ${finalData.trimLabel}` : "";
+          document.getElementById("tempoExportMeta").textContent =
+            `${finalData.filename} · Tốc độ ${finalData.tempoRatio}x (${finalData.effectiveBpm} BPM)${trimInfo}`;
+
+          const dlLink = document.getElementById("tempoDownloadLink");
+          dlLink.href = finalData.downloadUrl;
+          dlLink.setAttribute("download", finalData.filename);
+
+          const previewEl = document.getElementById("tempoExportPreview");
+          if (previewEl && finalData.streamUrl) {
+            previewEl.src = finalData.streamUrl;
+          }
+
+          document.getElementById("tempoExportResult").classList.remove("hidden");
+          setTempoStatus(`✅ Đã xuất xong "${finalData.filename}"! Đang tự động tải về máy...`);
+
+          // Tự động kích hoạt tải file xuống (nếu trình duyệt chặn popup thì nút Tải Nhạc Về Máy đã hiện sẵn)
+          try { dlLink.click(); } catch {}
+        } catch (err) {
+          setTempoStatus(err.message || "Lỗi khi xuất nhạc.", true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Xuất & Tải Về";
+        }
+      };
+    })();
+
+    // =========================================================================
+    // AUTO SYNC BY LINKS (GOOGLE PHOTOS + ORIGINAL MUSIC -> PREVIEW -> DOWNLOAD)
+    // =========================================================================
+    (function () {
+      let syncGpSessionId = null;
+      let syncGpFilename = "DuyK_Synced.mp4";
+
+      window.switchSyncInputMode = function (mode) {
+        const fileCard = document.getElementById("syncFileCard");
+        const linkCard = document.getElementById("syncLinkCard");
+        const btnFile = document.getElementById("syncModeBtnFile");
+        const btnLink = document.getElementById("syncModeBtnLink");
+        const isLink = mode === "link";
+        if (fileCard) fileCard.classList.toggle("hidden", isLink);
+        if (linkCard) linkCard.classList.toggle("hidden", !isLink);
+        if (btnFile) btnFile.classList.toggle("active", !isLink);
+        if (btnLink) btnLink.classList.toggle("active", isLink);
+      };
+
+      function setSyncGpStatus(msg, isError = false) {
+        const el = document.getElementById("syncGpStatus");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isError ? "#F87171" : "#4ADE80";
+        el.classList.remove("hidden");
+      }
+
+      function formatQualityLabel(meta, sourceMode) {
+        if (!meta) return "";
+        const w = meta.width || 0;
+        const h = meta.height || 0;
+        const maxSide = Math.max(w, h);
+        const tag = maxSide >= 3800 ? "4K UHD" : maxSide >= 2500 ? "2K" : maxSide >= 1900 ? "1080p Full HD" : maxSide >= 1200 ? "720p HD" : `${w}×${h}`;
+        const fps = meta.fps ? ` · ${Math.round(meta.fps)}fps` : "";
+        const mb = meta.sizeMb ? ` · ${meta.sizeMb} MB` : "";
+        const src = sourceMode ? ` (${sourceMode})` : "";
+        return `${w}×${h} ${tag}${fps}${mb}${src}`;
+      }
+
+      window.nudgeSyncGpOffset = function (deltaMs) {
+        const inp = document.getElementById("syncGpOffsetInput");
+        if (!inp) return;
+        const cur = parseInt(inp.value || "0", 10) || 0;
+        inp.value = String(cur + deltaMs);
+      };
+
+      window.startAutoSyncByLinks = async function () {
+        const videoUrl = (document.getElementById("syncGpVideoUrl")?.value || "").trim();
+        const musicUrl = (document.getElementById("syncGpMusicUrl")?.value || "").trim();
+        const roomVol = parseInt(document.getElementById("syncGpRoomVol")?.value || "0", 10) || 0;
+        const trimLeadIn = Boolean(document.getElementById("syncGpTrimLead")?.checked);
+        const btn = document.getElementById("syncGpStartBtn");
+
+        if (!videoUrl || !musicUrl) {
+          return setSyncGpStatus("Vui lòng dán đủ cả Link Video Google Photos và Link Nhạc Gốc.", true);
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Đang khởi tạo...";
+        document.getElementById("syncGpPreviewBox")?.classList.add("hidden");
+        setSyncGpStatus("Đang gửi yêu cầu lên VPS Tokyo (tải song song 4 Gbps)...");
+
+        try {
+          const res = await fetch("/api/sync-links/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ videoUrl, musicUrl, musicVol: 100, roomVol, trimLeadIn })
+          });
+          const raw = await res.text();
+          let initData;
+          try { initData = JSON.parse(raw); } catch { throw new Error("Lỗi máy chủ (HTTP " + res.status + ")."); }
+          if (!res.ok || !initData.ok) throw new Error(initData.detail || "Không khởi tạo được tiến trình ghép.");
+
+          const jobId = initData.jobId;
+          const startedAt = Date.now();
+          let finalData = null;
+
+          while (true) {
+            await new Promise(r => setTimeout(r, 1500));
+            const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+            const stRes = await fetch(`/api/sync-links/status/${jobId}`, { cache: "no-store" });
+            const stText = await stRes.text();
+            let st;
+            try { st = JSON.parse(stText); } catch { continue; }
+            if (!stRes.ok || !st.ok) throw new Error(st.detail || "Lỗi theo dõi tiến trình.");
+
+            btn.textContent = `Đang xử lý... (${sec}s)`;
+            if (st.stepText) setSyncGpStatus(`${st.stepText} (${sec}s)`);
+
+            if (st.status === "done") {
+              finalData = st;
+              break;
+            }
+            if (st.status === "error") {
+              throw new Error(st.error || "Ghép nhạc thất bại.");
+            }
+            if (sec > 420) {
+              throw new Error("Quá thời gian xử lý (7 phút).");
+            }
+          }
+
+          syncGpSessionId = finalData.sessionId;
+          syncGpFilename = finalData.filename || "DuyK_Synced.mp4";
+          document.getElementById("syncGpOffsetInput").value = String(finalData.offsetMs ?? 0);
+
+          const outMb = finalData.fileSize ? (finalData.fileSize / (1024 * 1024)).toFixed(1) + " MB" : "";
+          const conf = finalData.confidenceLevel ? ` · Độ khớp: ${finalData.confidenceLevel}` : "";
+          document.getElementById("syncGpMetaLine").textContent =
+            `${syncGpFilename} · Lệch nhịp: ${finalData.offsetMs}ms${conf}${outMb ? " · File xuất: " + outMb : ""}`;
+          document.getElementById("syncGpQualityBadge").textContent =
+            formatQualityLabel(finalData.videoMeta, finalData.sourceMode);
+
+          const vid = document.getElementById("syncGpPreviewVideo");
+          if (vid) {
+            vid.src = finalData.streamUrl + "?t=" + Date.now();
+            vid.load();
+          }
+          const dlBtn = document.getElementById("syncGpDownloadBtn");
+          if (dlBtn) {
+            dlBtn.href = finalData.downloadUrl;
+            dlBtn.setAttribute("download", syncGpFilename);
+          }
+
+          document.getElementById("syncGpPreviewBox").classList.remove("hidden");
+          setSyncGpStatus(`✅ Đã ghép xong trong ${finalData.renderTimeSec || 2}s! Hãy bấm Play xem Preview trước khi tải về.`);
+        } catch (err) {
+          setSyncGpStatus(err.message || "Có lỗi xảy ra khi ghép bằng link.", true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "⚡ Tự Động Ghép & Xem Preview";
+        }
+      };
+
+      window.reRenderSyncGpPreview = async function () {
+        if (!syncGpSessionId) return;
+        const btn = document.getElementById("syncGpReRenderBtn");
+        const offsetMs = parseInt(document.getElementById("syncGpOffsetInput")?.value || "0", 10) || 0;
+        const roomVol = parseInt(document.getElementById("syncGpRoomVol")?.value || "0", 10) || 0;
+        const trimLeadIn = document.getElementById("syncGpTrimLead")?.checked ? 1 : 0;
+
+        btn.disabled = true;
+        btn.textContent = "⏳ Đang ghép lại...";
+        setSyncGpStatus(`Đang cập nhật Preview với độ lệch ${offsetMs}ms...`);
+
+        try {
+          const fd = new FormData();
+          fd.append("sessionId", syncGpSessionId);
+          fd.append("offsetMs", String(offsetMs));
+          fd.append("musicVol", "100");
+          fd.append("roomVol", String(roomVol));
+          fd.append("trimLeadIn", String(trimLeadIn));
+          fd.append("resolutionMode", "original");
+          fd.append("zoomEnabled", "0");
+          fd.append("background", "1");
+
+          const res = await fetch("/api/render", { method: "POST", body: fd });
+          const init = await res.json();
+          if (!res.ok) throw new Error(init.detail || "Không thể ghép lại.");
+
+          let out = init;
+          if (init.jobId) {
+            while (true) {
+              await new Promise(r => setTimeout(r, 1200));
+              const jRes = await fetch(`/api/jobs/${init.jobId}`, { cache: "no-store" });
+              const jData = await jRes.json();
+              if (jData.status === "done") { out = jData.result; break; }
+              if (jData.status === "error") throw new Error(jData.error || "Lỗi ghép lại video.");
+            }
+          }
+
+          const vid = document.getElementById("syncGpPreviewVideo");
+          if (vid && out.downloadUrl) {
+            vid.src = out.downloadUrl + "?t=" + Date.now();
+            vid.load();
+          }
+          const dlBtn = document.getElementById("syncGpDownloadBtn");
+          if (dlBtn && out.filename) {
+            dlBtn.href = `/exports/${out.filename}?download=1&name=${encodeURIComponent(syncGpFilename)}`;
+            dlBtn.setAttribute("download", syncGpFilename);
+          }
+          const outMb = out.fileSize ? (out.fileSize / (1024 * 1024)).toFixed(1) + " MB" : "";
+          document.getElementById("syncGpMetaLine").textContent =
+            `${syncGpFilename} · Lệch nhịp mới: ${offsetMs}ms${outMb ? " · File xuất: " + outMb : ""}`;
+          setSyncGpStatus(`✅ Đã cập nhật Preview mới (${offsetMs}ms) trong ${out.renderTimeSec || 2}s!`);
+        } catch (err) {
+          setSyncGpStatus(err.message || "Lỗi cập nhật Preview.", true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "🔄 Cập nhật Preview";
+        }
+      };
+    })();
+  </script>
+
+  <!-- POWER UP GLOBAL MODALS, TOAST & LIVE STAGE OVERLAY -->
+  <div id="puToastBanner" class="pu-toast hidden" role="status"></div>
+
+  <div id="puHistoryModal" class="pu-modal-backdrop hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="pu-modal-panel">
+      <div class="pu-modal-head">
+        <h3>Lịch sử giáo án Power Up</h3>
+        <button type="button" class="pu-btn-ghost" onclick="document.getElementById('puHistoryModal').classList.add('hidden')">Đóng</button>
+      </div>
+      <div id="puHistoryModalBody"></div>
+    </div>
+  </div>
+
+  <div id="puAdminModal" class="pu-modal-backdrop hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="pu-modal-panel">
+      <div class="pu-modal-head">
+        <div>
+          <h3>Quản lý tài khoản HLV chi nhánh</h3>
+          <div class="pu-modal-sub">Master Admin · HLV DuyK</div>
+        </div>
+        <button type="button" class="pu-btn-ghost" onclick="document.getElementById('puAdminModal').classList.add('hidden')">Đóng</button>
+      </div>
+
+      <div id="puAdminCoachList" class="pu-admin-list"></div>
+
+      <div class="pu-admin-form">
+        <div class="pu-admin-form-title">Thêm mới hoặc cập nhật tài khoản HLV</div>
+        <div class="pu-admin-grid">
+          <input id="puAdmCoachId" type="text" placeholder="Mã HLV (vd: hlv_co_so_2)" class="pu-input" />
+          <input id="puAdmCoachName" type="text" placeholder="Tên HLV (vd: HLV Ngọc Mai)" class="pu-input" />
+          <input id="puAdmCoachBranch" type="text" placeholder="Chi nhánh (vd: 20 Hồng Bàng)" class="pu-input" />
+          <input id="puAdmCoachPin" type="text" placeholder="Mã PIN (4-12 số, trống = giữ cũ)" class="pu-input" />
+        </div>
+        <div class="pu-admin-actions">
+          <label class="pu-check-label">
+            Hạn mức AI/ngày:
+            <input id="puAdmCoachQuota" type="number" min="1" max="300" value="25" class="pu-input pu-input-xs sg-num" />
+          </label>
+          <label class="pu-check-label">
+            <input id="puAdmCoachActive" type="checkbox" checked />
+            <span>Đang kích hoạt</span>
+          </label>
+          <button type="button" class="pu-btn-primary" onclick="window.puSaveCoachAdmin()">Lưu tài khoản HLV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="puLiveModal" class="pu-live-overlay hidden"></div>
+
+  <script src="powerup-ui.js?v=4.5"></script>
+</body>
+</html>

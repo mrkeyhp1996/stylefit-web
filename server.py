@@ -3,13 +3,18 @@ import sys
 import re
 import time
 import uuid
+import html
+import json
 import shutil
 import math
 import contextvars
 import threading
 import tempfile
 import asyncio
+import http.client
 import subprocess
+import urllib.request
+import urllib.error
 from pathlib import Path
 from typing import Optional
 
@@ -39,6 +44,7 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
+from starlette.responses import Response, RedirectResponse
 from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from urllib.parse import quote
@@ -47,12 +53,17 @@ import syncfinder
 from syncfinder import find_offset, detect_kick_beats
 from media_audio import select_audio_stream, AudioError
 from media_downloader import get_media_info, download_media, cleanup_temp_downloads
+from tempo_engine import detect_bpm_and_duration, render_tempo_audio
+from gphotos_downloader import download_video_from_link
 
 BASE_DIR = Path(__file__).resolve().parent
 EXPORTS_DIR = BASE_DIR / "exports"
 UPLOADS_DIR = BASE_DIR / "uploads"
+IMAGES_DIR = BASE_DIR / "images"
+SITE_MEDIA_FILE = BASE_DIR / "site_media.json"
 EXPORTS_DIR.mkdir(exist_ok=True)
 UPLOADS_DIR.mkdir(exist_ok=True)
+IMAGES_DIR.mkdir(exist_ok=True)
 
 KEEP_SECONDS = 2 * 3600  # delete user files after 2 hours (privacy + disk)
 BLOCKED_PREFIXES = ("/uploads", "/server.py", "/syncfinder.py", "/.git", "/__pycache__")
@@ -132,7 +143,7 @@ async def stop_maintenance():
 async def block_private_paths(request: Request, call_next):
     if (request.url.path.lower().startswith(BLOCKED_PREFIXES) or
         any(part.startswith(".") for part in request.url.path.split("/") if part) or
-        request.url.path.lower().endswith((".py", ".log", ".bat", ".md")) or
+        request.url.path.lower().endswith((".py", ".log", ".bat", ".md", ".db", ".db-wal", ".db-shm", ".sqlite", ".vbs")) or
         request.url.path.lower() in ("/leads.json",)) :
         return JSONResponse({"detail": "Not found"}, status_code=404)
     return await call_next(request)
@@ -823,6 +834,121 @@ async def render_video(
     }
 
 
+BRANCH_CONTACTS = {
+    "StyleFit Hồng Bàng": ("Duy", "0559669169"),
+    "StyleFit Núi Đèo": ("Ngọc", "0793398338"),
+    "StyleFit Ninh Giang": ("Nguyệt Mochi", "0983156895"),
+    "StyleFit Lạch Tray": ("Hương", "0983399586"),
+    "StyleFit Hùng Duệ Vương": ("Trần Hiền", "0985304999"),
+    "StyleFit Chợ Lũng": ("Ly & Chi", "0985771219"),
+    "StyleFit Nam Sơn": ("Ngoại", "0379012557"),
+    "StyleFit Vũ Trọng Khánh": ("Nguyễn Thị Hà", "0967116238"),
+    "StyleFit Hoàng Ngọc Phách": ("HLV Tường Nguyên & Thu Trang", "0902218806"),
+}
+
+FUNNEL_LABELS = {
+    "trial": "🎟️ ĐĂNG KÝ TẬP THỬ & ĐO TANITA 0Đ",
+    "online": "💻 ĐĂNG KÝ KHÓA HỌC STEPHI ONLINE",
+    "coach": "🏆 ĐĂNG KÝ ĐÀO TẠO HLV STEPHI OFFLINE",
+    "partner": "🤝 ĐĂNG KÝ HỢP TÁC MỞ CƠ SỞ",
+}
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
+    result = {}
+    if not path.exists():
+        return result
+    for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        result[k.strip()] = v.strip().strip('"').strip("'")
+    return result
+
+
+def _send_lead_telegram_sync(lead_entry: dict):
+    try:
+        bot_env = _read_env_file(Path(r"C:\Stylefit Vibe Code\stylefit-bot\.env"))
+        jarvis_env = _read_env_file(Path(r"C:\Jarvis AI Agent\.env"))
+        tg_token = bot_env.get("TELEGRAM_TOKEN", "")
+        if not tg_token:
+            return
+
+        chat_ids = set()
+        admin_id = jarvis_env.get("ADMIN_TELEGRAM_ID", "").strip()
+        if admin_id:
+            chat_ids.add(admin_id)
+        for extra_id in (bot_env.get("ADMIN_IDS") or "").split(","):
+            if extra_id.strip():
+                chat_ids.add(extra_id.strip())
+
+        sb_url = bot_env.get("SUPABASE_URL", "").rstrip("/")
+        sb_key = bot_env.get("SUPABASE_KEY", "")
+        if sb_url and sb_key:
+            try:
+                req = urllib.request.Request(
+                    f"{sb_url}/rest/v1/bot_users?active=eq.true&role=in.(admin,hlv)&select=chat_id",
+                    headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}"},
+                )
+                with urllib.request.urlopen(req, timeout=6) as r:
+                    users = json.loads(r.read().decode("utf-8"))
+                    for u in users:
+                        if u.get("chat_id"):
+                            chat_ids.add(str(u["chat_id"]).strip())
+            except Exception as exc:
+                print(f"[Lead Telegram] Supabase lookup warning: {exc}")
+
+        if not chat_ids:
+            return
+
+        clean_phone = re.sub(r"[^0-9]", "", lead_entry.get("phone", ""))
+        zalo_link = f"https://zalo.me/{clean_phone}" if clean_phone else "https://zalo.me/0559669169"
+        funnel_title = FUNNEL_LABELS.get(lead_entry.get("funnel", "trial"), FUNNEL_LABELS["trial"])
+        branch_name = lead_entry.get("branch", "StyleFit Hồng Bàng")
+        mgr_name, mgr_phone = BRANCH_CONTACTS.get(branch_name, ("DuyK StepHi", "0559669169"))
+
+        lines = [
+            f"<b>{html.escape(funnel_title)}</b>",
+            "━━━━━━━━━━━━━━━━━━━━",
+            f"👤 <b>Khách hàng:</b> {html.escape(lead_entry.get('name', ''))}",
+            f"📞 <b>Số điện thoại:</b> <code>{html.escape(lead_entry.get('phone', ''))}</code>",
+            f"📍 <b>Cơ sở:</b> {html.escape(branch_name)} <i>(NĐH: {html.escape(mgr_name)} - {html.escape(mgr_phone)})</i>",
+            f"🔥 <b>Bộ môn / Nhu cầu:</b> {html.escape(lead_entry.get('goal', ''))}",
+            f"⏰ <b>Khung giờ:</b> {html.escape(lead_entry.get('sessionTime', ''))}",
+        ]
+        if lead_entry.get("note"):
+            lines.append(f"📝 <b>Ghi chú:</b> {html.escape(lead_entry['note'])}")
+        lines.extend([
+            f"🕒 <b>Thời gian:</b> {html.escape(lead_entry.get('created_at', ''))}",
+            "",
+            f"💬 <a href=\"{zalo_link}\">Bấm Mở Zalo Khách Hàng Ngay</a>",
+        ])
+        msg_text = "\n".join(lines)
+
+        tg_url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
+        for cid in sorted(chat_ids):
+            try:
+                payload = json.dumps({
+                    "chat_id": cid,
+                    "text": msg_text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    tg_url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=8):
+                    pass
+            except Exception as exc:
+                print(f"[Lead Telegram] Failed to send to {cid}: {exc}")
+    except Exception as exc:
+        print(f"[Lead Telegram] Unexpected error: {exc}")
+
+
 @app.post("/api/lead")
 async def register_lead(request: Request):
     try:
@@ -832,9 +958,11 @@ async def register_lead(request: Request):
 
     name = (data.get("name") or "").strip()
     phone = (data.get("phone") or "").strip()
-    branch = data.get("branch") or "Thiên Lôi"
-    session_time = data.get("time") or "Ca Chiều / Tối"
-    goal = data.get("goal") or "Giảm mỡ & Học nhảy Step Dance"
+    funnel = (data.get("funnel") or "trial").strip()
+    branch = (data.get("branch") or "StyleFit Hồng Bàng").strip()
+    session_time = (data.get("time") or "Linh hoạt trong ngày").strip()
+    goal = (data.get("goal") or data.get("program") or "StepHi & Fitness").strip()
+    note = (data.get("note") or "").strip()
 
     if not name or not phone:
         raise HTTPException(status_code=400, detail="Vui lòng nhập họ tên và số điện thoại")
@@ -842,11 +970,13 @@ async def register_lead(request: Request):
     lead_entry = {
         "id": str(uuid.uuid4())[:8],
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "funnel": funnel,
         "name": name,
         "phone": phone,
         "branch": branch,
         "sessionTime": session_time,
         "goal": goal,
+        "note": note,
     }
 
     leads_file = BASE_DIR / "leads.json"
@@ -859,16 +989,677 @@ async def register_lead(request: Request):
     leads.insert(0, lead_entry)
     leads_file.write_text(json.dumps(leads, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    asyncio.create_task(asyncio.to_thread(_send_lead_telegram_sync, lead_entry))
+
+    mgr_name, mgr_phone = BRANCH_CONTACTS.get(branch, ("HLV DuyK StepHi", "0559669169"))
     return {
         "ok": True,
-        "message": f"Cảm ơn {name}! StyleFit đã nhận thông tin và sẽ gọi tư vấn trong 15 phút.",
+        "message": f"Cảm ơn {name}! StyleFit đã tiếp nhận đăng ký và chuyển ngay tới HLV DuyK cùng NĐH {mgr_name}.",
+        "zalo_duyk_url": "https://zalo.me/0559669169",
+        "zalo_branch_url": f"https://zalo.me/{mgr_phone}",
+        "branch_manager": mgr_name,
+        "branch_phone": mgr_phone,
+    }
+
+
+@app.get("/api/netflix/data")
+async def proxy_netflix_data(request: Request):
+    pin = (request.headers.get("X-Family-Pin") or "").strip()
+    if not pin:
+        return JSONResponse({"error": "Missing PIN"}, status_code=401, headers={"Cache-Control": "no-store"})
+
+    def _fetch():
+        req = urllib.request.Request(
+            "https://netflix.duyk.id.vn/api/data",
+            headers={
+                "X-Family-Pin": pin,
+                "User-Agent": "StyleFit-Hub/1.0",
+                "Accept": "application/json",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, resp.read().decode("utf-8", errors="replace")
+
+    try:
+        status_code, body = await asyncio.to_thread(_fetch)
+        try:
+            data = json.loads(body)
+        except Exception:
+            data = {"raw": body}
+        return JSONResponse(data, status_code=status_code, headers={"Cache-Control": "no-store"})
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            return JSONResponse({"error": "Unauthorized"}, status_code=401, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"error": f"Upstream HTTP {exc.code}"}, status_code=502)
+    except Exception as exc:
+        return JSONResponse({"error": f"Netflix upstream error: {exc}"}, status_code=502)
+
+
+DEFAULT_SITE_MEDIA = {
+    "hero_slides": [
+        {"src": "bento-class.jpg", "alt": "Lớp tập StepHi năng lượng tại StyleFit", "type": "image"},
+        {"src": "branch-hongbang.jpg", "alt": "Cơ sở StyleFit Hồng Bàng Hải Phòng", "type": "image"},
+        {"src": "branch-thienloi.jpg", "alt": "Không gian tập luyện StyleFit", "type": "image"},
+        {"src": "bento-coach.jpg", "alt": "Huấn luyện viên StyleFit hướng dẫn hội viên", "type": "image"},
+        {"src": "bento-tanita.jpg", "alt": "Đo chỉ số cơ thể Tanita và dinh dưỡng", "type": "image"},
+    ],
+    "about_photos": [
+        "branch-hongbang.jpg",
+        "branch-thienloi.jpg",
+        "bento-class.jpg",
+        "bento-tanita.jpg",
+    ],
+    "founder_photo": "duyk-profile.jpg",
+    "founder_jumping_photo": "bento-coach.jpg",
+    "programs": {
+        "stephi": "bento-class.jpg",
+        "jumping": "branch-thienloi.jpg",
+        "strength": "bento-coach.jpg",
+        "tabata": "branch-hongbang.jpg",
+        "martial": "bento-tanita.jpg",
+        "aerobic": "bento-class.jpg",
+    },
+}
+
+
+def _load_site_media() -> dict:
+    import copy
+    data = copy.deepcopy(DEFAULT_SITE_MEDIA)
+    if SITE_MEDIA_FILE.exists():
+        try:
+            saved = json.loads(SITE_MEDIA_FILE.read_text(encoding="utf-8"))
+            if isinstance(saved.get("hero_slides"), list) and saved["hero_slides"]:
+                data["hero_slides"] = saved["hero_slides"]
+            if isinstance(saved.get("about_photos"), list) and len(saved["about_photos"]) == 4:
+                data["about_photos"] = saved["about_photos"]
+            if saved.get("founder_photo"):
+                data["founder_photo"] = saved["founder_photo"]
+            if saved.get("founder_jumping_photo"):
+                data["founder_jumping_photo"] = saved["founder_jumping_photo"]
+            if isinstance(saved.get("programs"), dict):
+                data["programs"].update(saved["programs"])
+        except Exception as exc:
+            print(f"[Site Media] Warning loading site_media.json: {exc}")
+    return data
+
+
+def _save_site_media(data: dict):
+    SITE_MEDIA_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _check_admin_pin(pin_val: str):
+    allowed = {"1996"}
+    env_pin = (os.environ.get("STYLEFIT_MEDIA_PIN") or "").strip()
+    if env_pin:
+        allowed.add(env_pin)
+    if (pin_val or "").strip() not in allowed:
+        raise HTTPException(status_code=401, detail="Mã PIN quản trị không đúng.")
+
+
+@app.post("/api/site-media/auth")
+async def auth_site_media(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    _check_admin_pin(str(body.get("pin") or request.headers.get("X-Admin-Pin") or ""))
+    return {"ok": True}
+
+
+@app.get("/api/site-media")
+async def get_site_media():
+    return JSONResponse(_load_site_media(), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/site-media/upload")
+async def upload_site_media(
+    request: Request,
+    slot: str = Form(...),
+    pin: str = Form(""),
+    file: UploadFile = File(...),
+):
+    _check_admin_pin(pin or (request.headers.get("X-Admin-Pin") or ""))
+
+    orig_name = Path(file.filename or "photo.jpg").name
+    ext = Path(orig_name).suffix.lower()
+    allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mov"}
+    if ext not in allowed_exts:
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ ảnh (.jpg, .png, .webp, .gif) hoặc video ngắn (.mp4, .webm, .mov).")
+
+    media_type = "video" if ext in {".mp4", ".webm", ".mov"} else "image"
+    safe_slot = re.sub(r"[^a-zA-Z0-9_-]", "_", slot)
+    dest_name = f"{safe_slot}_{int(time.time())}{ext}"
+    dest_path = IMAGES_DIR / dest_name
+    with open(dest_path, "wb") as buf:
+        shutil.copyfileobj(file.file, buf)
+
+    public_url = f"/images/{dest_name}"
+    media = _load_site_media()
+
+    if slot == "hero_add":
+        media["hero_slides"].insert(0, {"src": public_url, "alt": "Hình ảnh thực tế StyleFit", "type": media_type})
+        media["hero_slides"] = media["hero_slides"][:10]
+    elif slot.startswith("hero_"):
+        idx = int(slot.split("_")[1])
+        slide_obj = {"src": public_url, "alt": "Hình ảnh thực tế StyleFit", "type": media_type}
+        if 0 <= idx < len(media["hero_slides"]):
+            media["hero_slides"][idx] = slide_obj
+        else:
+            media["hero_slides"].append(slide_obj)
+    elif slot.startswith("about_"):
+        idx = int(slot.split("_")[1])
+        if 0 <= idx < 4:
+            media["about_photos"][idx] = public_url
+    elif slot == "founder":
+        media["founder_photo"] = public_url
+    elif slot == "founder_jumping":
+        media["founder_jumping_photo"] = public_url
+    elif slot.startswith("prog_"):
+        pkey = slot[len("prog_"):]
+        if pkey in media["programs"]:
+            media["programs"][pkey] = public_url
+    else:
+        raise HTTPException(status_code=400, detail="Vị trí ảnh (slot) không hợp lệ.")
+
+    _save_site_media(media)
+    return {"ok": True, "url": public_url, "slot": slot, "media": media}
+
+
+@app.post("/api/site-media/delete-hero")
+async def delete_hero_slide(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+    _check_admin_pin(str(body.get("pin") or request.headers.get("X-Admin-Pin") or ""))
+    idx = int(body.get("index", -1))
+    media = _load_site_media()
+    if len(media["hero_slides"]) <= 1:
+        raise HTTPException(status_code=400, detail="Cần giữ lại ít nhất 1 ảnh nền Hero.")
+    if not (0 <= idx < len(media["hero_slides"])):
+        raise HTTPException(status_code=400, detail="Vị trí slide không hợp lệ.")
+    media["hero_slides"].pop(idx)
+    _save_site_media(media)
+    return {"ok": True, "media": media}
+
+
+@app.post("/api/site-media/reset")
+async def reset_site_media(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    _check_admin_pin(str(body.get("pin") or request.headers.get("X-Admin-Pin") or ""))
+    import copy
+    media = copy.deepcopy(DEFAULT_SITE_MEDIA)
+    _save_site_media(media)
+    return {"ok": True, "media": media}
+
+
+# ==============================================================================
+# DUYK TEMPO / BPM STUDIO (LIBRUBBERBAND + LOUDNORM)
+# ==============================================================================
+@app.post("/api/tempo/analyze")
+async def api_tempo_analyze(
+    file: Optional[UploadFile] = File(None),
+    url: Optional[str] = Form(None),
+):
+    sid = f"tempo_{uuid.uuid4().hex[:10]}"
+    sdir = UPLOADS_DIR / sid
+    sdir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        if file is not None and file.filename:
+            orig_name = Path(file.filename).name
+            safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", orig_name) or "audio.mp3"
+            src_path = sdir / safe_name
+            with open(src_path, "wb") as buf:
+                shutil.copyfileobj(file.file, buf)
+        elif url and url.strip():
+            dl_path, dl_name, _ = await download_media(url.strip(), "audio_320")
+            orig_name = Path(dl_name or dl_path.name).name
+            safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", orig_name) or "track.mp3"
+            src_path = sdir / safe_name
+            shutil.move(str(dl_path), str(src_path))
+            if dl_path.parent.exists() and not any(dl_path.parent.iterdir()):
+                shutil.rmtree(dl_path.parent, ignore_errors=True)
+        else:
+            shutil.rmtree(sdir, ignore_errors=True)
+            raise HTTPException(status_code=400, detail="Vui lòng chọn file nhạc hoặc dán link YouTube/SoundCloud.")
+
+        info = await asyncio.to_thread(detect_bpm_and_duration, src_path)
+        meta = {
+            "filename": orig_name,
+            "src": src_path.name,
+            "bpm": info["bpm"],
+            "durationSec": info["duration_sec"],
+        }
+        (sdir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        return {
+            "ok": True,
+            "sessionId": sid,
+            "filename": orig_name,
+            "bpm": info["bpm"],
+            "durationSec": info["duration_sec"],
+            "confidence": info["confidence"],
+            "previewUrl": f"/api/tempo/preview/{sid}",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        shutil.rmtree(sdir, ignore_errors=True)
+        raise HTTPException(status_code=500, detail=f"Không phân tích được file/link: {exc}")
+
+
+@app.get("/api/tempo/preview/{sid}")
+async def api_tempo_preview(sid: str):
+    if not re.fullmatch(r"tempo_[a-f0-9]+", sid):
+        raise HTTPException(status_code=400, detail="Session ID không hợp lệ.")
+    sdir = UPLOADS_DIR / sid
+    meta_file = sdir / "meta.json"
+    if not meta_file.exists():
+        raise HTTPException(status_code=404, detail="Phiên nhạc đã hết hạn hoặc không tồn tại.")
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    src_path = sdir / meta["src"]
+    if not src_path.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy file gốc.")
+
+    ext = src_path.suffix.lower()
+    mtype = {
+        ".mp3": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".aac": "audio/aac",
+        ".ogg": "audio/ogg",
+        ".mp4": "video/mp4",
+        ".mov": "video/quicktime",
+    }.get(ext, "application/octet-stream")
+    return FileResponse(path=str(src_path), media_type=mtype, headers={"Accept-Ranges": "bytes"})
+
+
+TEMPO_JOBS: dict[str, dict] = {}
+
+
+def _fmt_mmss_tag(sec: float) -> str:
+    total = max(0, int(round(sec)))
+    h = total // 3600
+    m = (total % 3600) // 60
+    s = total % 60
+    if h > 0:
+        return f"{h}h{m:02d}m{s:02d}s"
+    return f"{m:02d}m{s:02d}s"
+
+
+async def _run_tempo_job(
+    job_id: str,
+    src_path: Path,
+    out_path: Path,
+    out_name: str,
+    pretty_name: str,
+    tempo_ratio: float,
+    effective_bpm: float,
+    semitones: float,
+    normalize_loudness: bool,
+    out_format: str,
+    start_sec: Optional[float],
+    end_sec: Optional[float],
+    trim_label: str,
+):
+    job = TEMPO_JOBS.get(job_id)
+    if not job:
+        return
+    job["status"] = "processing"
+    job["startedAt"] = time.time()
+    async with MEDIA_GATE:
+        try:
+            await asyncio.to_thread(
+                render_tempo_audio,
+                src_path,
+                out_path,
+                tempo_ratio,
+                semitones,
+                normalize_loudness,
+                out_format,
+                start_sec,
+                end_sec,
+            )
+            job["status"] = "done"
+            job["finishedAt"] = time.time()
+            job["downloadUrl"] = f"/exports/{out_name}?download=1&name={quote(pretty_name)}"
+            job["streamUrl"] = f"/exports/{out_name}"
+            job["filename"] = pretty_name
+            job["effectiveBpm"] = effective_bpm
+            job["tempoRatio"] = round(tempo_ratio, 4)
+            job["trimLabel"] = trim_label
+        except Exception as exc:
+            job["status"] = "error"
+            job["error"] = str(exc)
+            job["finishedAt"] = time.time()
+
+
+@app.post("/api/tempo/render")
+async def api_tempo_render(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+
+    sid = str(data.get("sessionId") or "").strip()
+    if not re.fullmatch(r"tempo_[a-f0-9]+", sid):
+        raise HTTPException(status_code=400, detail="Session ID không hợp lệ.")
+    sdir = UPLOADS_DIR / sid
+    meta_file = sdir / "meta.json"
+    if not meta_file.exists():
+        raise HTTPException(status_code=404, detail="Phiên nhạc đã hết hạn, vui lòng tải lại bài.")
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    src_path = sdir / meta["src"]
+    if not src_path.exists():
+        raise HTTPException(status_code=404, detail="File gốc không còn tồn tại.")
+
+    orig_bpm = float(data.get("origBpm") or meta.get("bpm") or 128.0)
+    target_bpm = data.get("targetBpm")
+    speed_ratio = data.get("speedRatio")
+
+    if target_bpm is not None and orig_bpm > 0:
+        tempo_ratio = float(target_bpm) / orig_bpm
+    elif speed_ratio is not None:
+        tempo_ratio = float(speed_ratio)
+    else:
+        tempo_ratio = 1.0
+
+    tempo_ratio = max(0.5, min(2.0, tempo_ratio))
+    effective_bpm = round(orig_bpm * tempo_ratio, 1)
+    semitones = max(-6.0, min(6.0, float(data.get("semitones") or 0.0)))
+    normalize_loudness = bool(data.get("normalizeLoudness", True))
+    out_format = str(data.get("outFormat") or "mp3").lower()
+    if out_format not in ("mp3", "wav", "m4a"):
+        out_format = "mp3"
+
+    # Cắt đoạn tùy chọn (startSec / endSec)
+    raw_start = data.get("startSec")
+    raw_end = data.get("endSec")
+    start_sec: Optional[float] = None
+    end_sec: Optional[float] = None
+    trim_label = ""
+    trim_tag = ""
+    if raw_start is not None or raw_end is not None:
+        try:
+            start_sec = max(0.0, float(raw_start)) if raw_start is not None else 0.0
+            end_sec = max(0.0, float(raw_end)) if raw_end is not None else None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Mốc thời gian cắt không hợp lệ.")
+        if end_sec is not None and end_sec <= start_sec + 0.5:
+            raise HTTPException(status_code=400, detail="Điểm kết thúc (B) phải lớn hơn điểm bắt đầu (A) ít nhất 1 giây.")
+        if end_sec is not None:
+            trim_label = f"{_fmt_mmss_tag(start_sec)}-{_fmt_mmss_tag(end_sec)}"
+            trim_tag = f"_{trim_label}"
+        elif start_sec > 0:
+            trim_label = f"tu_{_fmt_mmss_tag(start_sec)}"
+            trim_tag = f"_{trim_label}"
+
+    out_name = f"tempo_{uuid.uuid4().hex[:8]}.{out_format}"
+    out_path = EXPORTS_DIR / out_name
+    stem = Path(meta.get("filename") or "StyleFit_Track").stem
+    bpm_tag = int(round(effective_bpm)) if abs(effective_bpm - round(effective_bpm)) < 0.05 else effective_bpm
+    pretty_name = f"{stem}_[{bpm_tag}BPM{trim_tag}].{out_format}"
+
+    # Dọn bớt job cũ quá 2 giờ để tiết kiệm RAM
+    now_ts = time.time()
+    for old_id in [k for k, v in list(TEMPO_JOBS.items()) if now_ts - v.get("createdAt", now_ts) > 7200]:
+        TEMPO_JOBS.pop(old_id, None)
+
+    job_id = f"tj_{uuid.uuid4().hex[:10]}"
+    TEMPO_JOBS[job_id] = {
+        "jobId": job_id,
+        "status": "queued",
+        "createdAt": now_ts,
+        "startedAt": None,
+        "finishedAt": None,
+        "filename": pretty_name,
+        "effectiveBpm": effective_bpm,
+        "tempoRatio": round(tempo_ratio, 4),
+        "trimLabel": trim_label,
+        "downloadUrl": None,
+        "streamUrl": None,
+        "error": None,
+    }
+
+    asyncio.create_task(
+        _run_tempo_job(
+            job_id=job_id,
+            src_path=src_path,
+            out_path=out_path,
+            out_name=out_name,
+            pretty_name=pretty_name,
+            tempo_ratio=tempo_ratio,
+            effective_bpm=effective_bpm,
+            semitones=semitones,
+            normalize_loudness=normalize_loudness,
+            out_format=out_format,
+            start_sec=start_sec,
+            end_sec=end_sec,
+            trim_label=trim_label,
+        )
+    )
+
+    return {
+        "ok": True,
+        "jobId": job_id,
+        "status": "queued",
+        "filename": pretty_name,
+        "effectiveBpm": effective_bpm,
+        "tempoRatio": round(tempo_ratio, 4),
+        "trimLabel": trim_label,
+    }
+
+
+@app.get("/api/tempo/status/{job_id}")
+async def api_tempo_status(job_id: str):
+    if not re.fullmatch(r"tj_[a-f0-9]+", job_id):
+        raise HTTPException(status_code=400, detail="Job ID không hợp lệ.")
+    job = TEMPO_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tiến trình xuất nhạc hoặc đã hết hạn.")
+    elapsed = round(time.time() - (job.get("startedAt") or job.get("createdAt") or time.time()), 1)
+    return {
+        "ok": True,
+        "jobId": job_id,
+        "status": job["status"],
+        "elapsedSec": elapsed,
+        "downloadUrl": job["downloadUrl"],
+        "streamUrl": job["streamUrl"],
+        "filename": job["filename"],
+        "effectiveBpm": job["effectiveBpm"],
+        "tempoRatio": job["tempoRatio"],
+        "trimLabel": job["trimLabel"],
+        "error": job["error"],
+    }
+
+
+# ==============================================================================
+# AUTO SYNC FROM GOOGLE PHOTOS LINK + ORIGINAL MUSIC LINK (PREVIEW -> DOWNLOAD)
+# ==============================================================================
+SYNC_LINK_JOBS: dict[str, dict] = {}
+
+
+async def _run_sync_links_job(
+    job_id: str,
+    sid: str,
+    video_url: str,
+    music_url: str,
+    music_vol: int,
+    room_vol: int,
+    trim_lead_in: int,
+):
+    job = SYNC_LINK_JOBS.get(job_id)
+    if not job:
+        return
+    sdir = UPLOADS_DIR / sid
+    sdir.mkdir(parents=True, exist_ok=True)
+    job["status"] = "processing"
+    job["step"] = "downloading"
+    job["stepText"] = "Đang tải song song video Google Photos & nhạc gốc..."
+    job["startedAt"] = time.time()
+
+    try:
+        # 1. Tải song song video (Google Photos / Link) và audio 320kbps nhạc gốc
+        vid_task = asyncio.to_thread(download_video_from_link, video_url, sdir)
+        mus_task = download_media(music_url, "audio_320")
+        (nhay_path, source_mode), (dl_mus_path, dl_mus_name, _) = await asyncio.gather(vid_task, mus_task)
+
+        mus_ext = dl_mus_path.suffix.lower() or ".mp3"
+        goc_path = sdir / f"goc{mus_ext}"
+        shutil.move(str(dl_mus_path), str(goc_path))
+        if dl_mus_path.parent.exists() and not any(dl_mus_path.parent.iterdir()):
+            shutil.rmtree(dl_mus_path.parent, ignore_errors=True)
+
+        vmeta = await asyncio.to_thread(probe_video, nhay_path)
+        vmeta["sizeMb"] = round(nhay_path.stat().st_size / (1024 * 1024), 2)
+        job["videoMeta"] = vmeta
+        job["sourceMode"] = source_mode
+        job["musicTitle"] = Path(dl_mus_name or "Nhac_Goc").stem
+
+        # 2. Tự động đo khớp nhịp mili-giây
+        job["step"] = "analyzing"
+        job["stepText"] = "Đang phân tích sóng âm & tự động căn khớp nhịp..."
+        analysis = await run_analysis(nhay_path, goc_path)
+        offset_ms = int(round(analysis["offset_ms"]))
+        job["offsetMs"] = offset_ms
+        job["confidenceLevel"] = analysis.get("confidence_level")
+        job["confidenceRatio"] = analysis.get("confidence_ratio")
+
+        # 3. Ghép video + nhạc gốc để xem Preview ngay (và sẵn sàng tải về)
+        job["step"] = "rendering"
+        job["stepText"] = "Đang ghép nhạc gốc vào video (giữ nguyên độ nét gốc)..."
+        rendered = await render_video(
+            sessionId=sid,
+            offsetMs=offset_ms,
+            musicVol=music_vol,
+            roomVol=room_vol,
+            trimLeadIn=trim_lead_in,
+            trimStart=None,
+            trimEnd=None,
+            resolutionMode="original",
+            zoomEnabled=0,
+            zoomSpeed=20,
+            zoomRange=20,
+            background=False,
+        )
+
+        out_name = rendered["filename"]
+        clean_title = re.sub(r"[^a-zA-Z0-9_\-\sÀ-ỹ]", "", job["musicTitle"]).strip()[:48] or "Video_Synced"
+        pretty_name = f"DuyK_Synced_{clean_title}.mp4"
+        job["status"] = "done"
+        job["step"] = "done"
+        job["stepText"] = "Đã ghép xong! Bạn có thể xem Preview bên dưới."
+        job["finishedAt"] = time.time()
+        job["streamUrl"] = rendered["downloadUrl"]
+        job["downloadUrl"] = f"/exports/{out_name}?download=1&name={quote(pretty_name)}"
+        job["filename"] = pretty_name
+        job["fileSize"] = rendered.get("fileSize")
+        job["renderTimeSec"] = rendered.get("renderTimeSec")
+    except Exception as exc:
+        job["status"] = "error"
+        job["step"] = "error"
+        job["error"] = str(exc)
+        job["finishedAt"] = time.time()
+
+
+@app.post("/api/sync-links/start")
+async def api_sync_links_start(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+
+    video_url = str(data.get("videoUrl") or "").strip()
+    music_url = str(data.get("musicUrl") or "").strip()
+    if not video_url or not music_url:
+        raise HTTPException(status_code=400, detail="Vui lòng dán đủ cả Link Video Google Photos và Link Nhạc Gốc.")
+
+    music_vol = max(0, min(150, int(data.get("musicVol", 100))))
+    room_vol = max(0, min(100, int(data.get("roomVol", 0))))
+    trim_lead_in = 1 if bool(data.get("trimLeadIn", False)) else 0
+
+    now_ts = time.time()
+    for old_id in [k for k, v in list(SYNC_LINK_JOBS.items()) if now_ts - v.get("createdAt", now_ts) > 7200]:
+        SYNC_LINK_JOBS.pop(old_id, None)
+
+    sid = uuid.uuid4().hex[:12]
+    job_id = f"sl_{uuid.uuid4().hex[:10]}"
+    SYNC_LINK_JOBS[job_id] = {
+        "jobId": job_id,
+        "sessionId": sid,
+        "status": "queued",
+        "step": "queued",
+        "stepText": "Đang khởi tạo tiến trình...",
+        "createdAt": now_ts,
+        "startedAt": None,
+        "finishedAt": None,
+        "offsetMs": None,
+        "confidenceLevel": None,
+        "confidenceRatio": None,
+        "videoMeta": None,
+        "sourceMode": None,
+        "musicTitle": None,
+        "streamUrl": None,
+        "downloadUrl": None,
+        "filename": None,
+        "fileSize": None,
+        "renderTimeSec": None,
+        "error": None,
+    }
+
+    asyncio.create_task(
+        _run_sync_links_job(
+            job_id=job_id,
+            sid=sid,
+            video_url=video_url,
+            music_url=music_url,
+            music_vol=music_vol,
+            room_vol=room_vol,
+            trim_lead_in=trim_lead_in,
+        )
+    )
+    return {"ok": True, "jobId": job_id, "sessionId": sid, "status": "queued"}
+
+
+@app.get("/api/sync-links/status/{job_id}")
+async def api_sync_links_status(job_id: str):
+    if not re.fullmatch(r"sl_[a-f0-9]+", job_id):
+        raise HTTPException(status_code=400, detail="Job ID không hợp lệ.")
+    job = SYNC_LINK_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tiến trình ghép nhạc hoặc đã hết hạn.")
+    elapsed = round(time.time() - (job.get("startedAt") or job.get("createdAt") or time.time()), 1)
+    return {
+        "ok": True,
+        "jobId": job_id,
+        "sessionId": job["sessionId"],
+        "status": job["status"],
+        "step": job["step"],
+        "stepText": job["stepText"],
+        "elapsedSec": elapsed,
+        "offsetMs": job["offsetMs"],
+        "confidenceLevel": job["confidenceLevel"],
+        "confidenceRatio": job["confidenceRatio"],
+        "videoMeta": job["videoMeta"],
+        "sourceMode": job["sourceMode"],
+        "musicTitle": job["musicTitle"],
+        "streamUrl": job["streamUrl"],
+        "downloadUrl": job["downloadUrl"],
+        "filename": job["filename"],
+        "fileSize": job["fileSize"],
+        "renderTimeSec": job["renderTimeSec"],
+        "error": job["error"],
     }
 
 
 @app.get("/exports/{filename}")
 async def get_export(filename: str, download: Optional[bool] = False, name: Optional[str] = None):
     """
-    Download or stream rendered video with byte-range and Content-Disposition support.
+    Download or stream rendered video/audio with byte-range and Content-Disposition support.
     download=True sends attachment header to prevent browser aborts on mobile / Cloudflare tunnel.
     """
     if ".." in filename or "/" in filename or "\\" in filename:
@@ -878,10 +1669,21 @@ async def get_export(filename: str, download: Optional[bool] = False, name: Opti
         raise HTTPException(status_code=404, detail="File video không tồn tại hoặc đã hết hạn")
 
     disp = "attachment" if download else "inline"
+    lower = filename.lower()
+    if lower.endswith(".zip"):
+        mtype = "application/zip"
+    elif lower.endswith(".mp3"):
+        mtype = "audio/mpeg"
+    elif lower.endswith(".wav"):
+        mtype = "audio/wav"
+    elif lower.endswith(".m4a"):
+        mtype = "audio/mp4"
+    else:
+        mtype = "video/mp4"
     return FileResponse(
         path=str(file_path),
         filename=safe_download_name(name or filename) if download else None,
-        media_type="application/zip" if filename.endswith(".zip") else "video/mp4",
+        media_type=mtype,
         content_disposition_type=disp,
         headers={
             "Accept-Ranges": "bytes",
@@ -1063,6 +1865,114 @@ async def api_drop_file(filename: str):
 
 from studio_api import install_studio, studio_keep_until, safe_download_name, studio_active_count
 install_studio(app, globals())
+
+from powerup_api import install_powerup
+install_powerup(app)
+
+
+@app.get("/")
+async def serve_root(request: Request):
+    host = " ".join([
+        request.headers.get("host") or "",
+        request.headers.get("x-forwarded-host") or "",
+        request.headers.get("x-orig-host") or "",
+    ]).lower()
+    site_override = (request.query_params.get("site") or "").lower()
+    target = "tools.html" if ("duyk.id.vn" in host or "hub.stylefit.vn" in host or site_override == "tools") else "index.html"
+    return FileResponse(str(BASE_DIR / target), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/tools")
+@app.get("/powerup")
+@app.get("/netflix")
+@app.get("/youtube")
+async def serve_tools_page():
+    return FileResponse(str(BASE_DIR / "tools.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+_YTSTUDIO_SKIP_RES_HEADERS = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+    "content-length",
+    "server",
+    "date",
+}
+
+
+def _proxy_ytstudio_sync(method: str, target_path: str, req_headers: dict, body: bytes):
+    conn = http.client.HTTPConnection("127.0.0.1", 8089, timeout=180)
+    try:
+        fwd = {"Host": "127.0.0.1:8089", "X-Forwarded-Proto": "https"}
+        for key in ("content-type", "cookie", "x-studio-token", "range", "accept"):
+            for hk, hv in req_headers.items():
+                if hk.lower() == key and hv:
+                    fwd[hk] = hv
+                    break
+        conn.request(method, target_path, body=body if body else None, headers=fwd)
+        resp = conn.getresponse()
+        data = resp.read()
+        raw_headers = [
+            (k, v)
+            for (k, v) in resp.getheaders()
+            if k.lower() not in _YTSTUDIO_SKIP_RES_HEADERS
+        ]
+        return resp.status, raw_headers, data
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+@app.get("/ytstudio")
+async def redirect_ytstudio_slash(request: Request):
+    qs = request.url.query
+    target = "/ytstudio/" + (f"?{qs}" if qs else "")
+    return RedirectResponse(url=target, status_code=307)
+
+
+@app.api_route("/ytstudio/{subpath:path}", methods=["GET", "POST", "OPTIONS", "HEAD"])
+async def proxy_ytstudio(request: Request, subpath: str = ""):
+    target_path = "/" + subpath.lstrip("/")
+    if request.url.query:
+        target_path += "?" + request.url.query
+    body = await request.body()
+    try:
+        status_code, raw_headers, data = await asyncio.to_thread(
+            _proxy_ytstudio_sync,
+            request.method,
+            target_path,
+            dict(request.headers),
+            body,
+        )
+    except Exception:
+        msg = "Mini PC ở nhà hoặc SSH Reverse Tunnel đang tắt. Hãy mở Chay_He_Thong_Tu_Xa.bat trên Mini PC."
+        accept = (request.headers.get("accept") or "").lower()
+        if not subpath.startswith("api/") and "text/html" in accept:
+            offline_html = (
+                "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'/>"
+                "<meta name='viewport' content='width=device-width,initial-scale=1'/>"
+                "<title>Studio Đang Tạm Ngắt</title>"
+                "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+                "background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;padding:24px;text-align:center}"
+                ".box{max-width:440px;background:#1e293b;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px}"
+                "h2{margin:0 0 10px;font-size:18px;color:#fbbf24}p{margin:0;font-size:14px;line-height:1.6;color:#cbd5e1}</style>"
+                f"</head><body><div class='box'><h2>YouTube AI Studio Chưa Kết Nối</h2><p>{html.escape(msg)}</p></div></body></html>"
+            )
+            return Response(content=offline_html, status_code=503, media_type="text/html")
+        return JSONResponse(status_code=503, content={"ok": False, "error": msg})
+
+    out = Response(content=data, status_code=status_code)
+    for hk, hv in raw_headers:
+        out.headers.append(hk, hv)
+    return out
+
 
 app.mount("/exports", StaticFiles(directory=str(EXPORTS_DIR)), name="exports")
 app.mount("/", StaticFiles(directory=str(BASE_DIR), html=True), name="static")

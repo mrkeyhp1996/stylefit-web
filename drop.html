@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>StyleFit Drop | Truyền Video P2P & Airdrop Siêu Tốc</title>
   <meta name="description" content="Công cụ chuyển video nhảy, hình ảnh chất lượng gốc từ điện thoại sang máy tính phòng tập tức thì. Không cần cài app, không nén mờ, bảo mật 100%.">
   <meta name="theme-color" content="#0B0B0D">
@@ -63,6 +63,11 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     body {
@@ -289,6 +294,9 @@
       grid-template-columns: 1fr;
       gap: 20px;
     }
+    .drop-grid > * {
+      min-width: 0;
+    }
     @media (min-width: 800px) {
       .drop-grid.two-cols {
         grid-template-columns: 1fr 1fr;
@@ -379,10 +387,11 @@
     }
     .room-link-input {
       flex: 1;
+      min-width: 0;
       background: transparent;
       border: none;
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 16px;
       outline: none;
       white-space: nowrap;
       overflow: hidden;
@@ -737,6 +746,35 @@
 
     /* Responsive */
     @media (max-width: 600px) {
+      .header {
+        padding: 10px 12px;
+      }
+      .header-container {
+        gap: 8px;
+      }
+      .brand img {
+        height: 22px;
+        max-width: 120px;
+        object-fit: contain;
+      }
+      .brand-badge {
+        display: none;
+      }
+      .header-nav {
+        gap: 5px;
+      }
+      .btn-nav {
+        padding: 5px 8px;
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .status-bar {
+        padding: 12px 14px;
+      }
+      .device-name-edit {
+        font-size: 16px;
+        width: 100%;
+      }
       .hero-title {
         font-size: 24px;
       }
@@ -773,14 +811,14 @@
   <!-- HEADER -->
   <header class="header">
     <div class="header-container">
-      <a href="index.html" class="brand">
+      <a href="/" class="brand">
         <img src="stylefit-nav-logo.png" alt="StyleFit Logo">
         <span class="brand-badge">DROP AIRDROP</span>
       </a>
 
       <nav class="header-nav">
-        <a href="index.html" class="btn-nav">🏠 Trang Chủ</a>
-        <a href="index.html#ghep-nhac" class="btn-nav" style="color: var(--primary);">🎵 Ghép Nhạc</a>
+        <a href="/" class="btn-nav">🏠 Hub Công Cụ</a>
+        <a href="/#ghep-nhac" class="btn-nav" style="color: var(--primary);">🎵 Ghép Nhạc</a>
       </nav>
     </div>
   </header>
@@ -812,7 +850,7 @@
         <span id="statusText">Đang khởi tạo kết nối P2P...</span>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%;">
         <label class="toggle-wrap" id="autoDownloadWrap" title="Tự động tải tệp tin về máy ngay khi nhận xong">
           <input type="checkbox" id="autoDownloadToggle" checked>
           <span>Tự động tải về máy</span>

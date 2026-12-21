@@ -1,0 +1,394 @@
+{
+  "dumbbell_floor_press": {
+    "video_id": "j2oWIME_6-Y",
+    "start": 1158
+  },
+  "bent_over_dumbbell_row": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 1174
+  },
+  "db_row_pulse3_kickback": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 1228
+  },
+  "bent_over_row_palms_in": {
+    "video_id": "IcCMckteTmY",
+    "start": 1301
+  },
+  "one_arm_dumbbell_row": {
+    "video_id": "j2oWIME_6-Y",
+    "start": 575
+  },
+  "dumbbell_neutral_press": {
+    "video_id": "MwGRGkkUkag",
+    "start": 895
+  },
+  "standing_palms_in_press": {
+    "video_id": "MbvJKBXkL9g",
+    "start": 312
+  },
+  "dumbbell_chest_fly": {
+    "video_id": "7p4pARFcNx8",
+    "start": 994
+  },
+  "rear_delt_fly": {
+    "video_id": "j2oWIME_6-Y",
+    "start": 780
+  },
+  "rear_delt_external_rotation": {
+    "video_id": "MwGRGkkUkag",
+    "start": 330
+  },
+  "dumbbell_lateral_raise": {
+    "video_id": "MwGRGkkUkag",
+    "start": 1204
+  },
+  "dumbbell_scaption": {
+    "video_id": "MbvJKBXkL9g",
+    "start": 729
+  },
+  "dumbbell_front_raise": {
+    "video_id": "Zlc1b09bms4",
+    "start": 2058
+  },
+  "tricep_kickback": {
+    "video_id": "YX5ens2w5FY",
+    "start": 159
+  },
+  "overhead_tricep_extension": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 1752
+  },
+  "close_grip_dumbbell_press": {
+    "video_id": "MwGRGkkUkag",
+    "start": 886
+  },
+  "dumbbell_bicep_curl": {
+    "video_id": "Zlc1b09bms4",
+    "start": 1110
+  },
+  "pushups_floor_incline": {
+    "video_id": "PZCY-TDI64U",
+    "start": 270
+  },
+  "bw_floor_tricep_dip": {
+    "video_id": "z7k8gAAO1FA",
+    "start": 921
+  },
+  "band_pull_apart": {
+    "video_id": "vV_EH7jGwSk",
+    "start": 123
+  },
+  "band_diagonal_raise_back": {
+    "video_id": "vV_EH7jGwSk",
+    "start": 265
+  },
+  "band_face_pull_hana": {
+    "video_id": "wplB2mIZPbk",
+    "start": 774
+  },
+  "band_seated_row_hana": {
+    "video_id": "wplB2mIZPbk",
+    "start": 878
+  },
+  "banded_straight_leg_kickback": {
+    "video_id": "vV_EH7jGwSk",
+    "start": 1254
+  },
+  "dumbbell_goblet_squat": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 288
+  },
+  "sumo_plie_dumbbell_squat": {
+    "video_id": "iyGlw47nTik",
+    "start": 296
+  },
+  "stiff_legged_rdl": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 690
+  },
+  "dumbbell_rear_lunge": {
+    "video_id": "mk-FkrYyKew",
+    "start": 844
+  },
+  "dumbbell_split_squat": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 920
+  },
+  "glute_bridge_floor": {
+    "video_id": "nA1mA9lNJ4g",
+    "start": 494
+  },
+  "miniband_glute_bridge": {
+    "video_id": "QHFVQiKLQRc",
+    "start": 1220
+  },
+  "miniband_squat_abduction": {
+    "video_id": "8xHi0qwcJPI",
+    "start": 435
+  },
+  "miniband_clamshell_rotation": {
+    "video_id": "GwQT3iC-dzE",
+    "start": 1432
+  },
+  "glute_kickback_floor": {
+    "video_id": "O0WbBTkXJ7Y",
+    "start": 2190
+  },
+  "band_good_morning": {
+    "video_id": "uV7YxikcA4M",
+    "start": 89
+  },
+  "bw_glute_bridge_march": {
+    "video_id": "25bRgCGT_8E",
+    "start": 1118
+  },
+  "bodyweight_squat_pulse": {
+    "video_id": "O0WbBTkXJ7Y",
+    "start": 288
+  },
+  "plank_hold_tap": {
+    "video_id": "S0kZ9m_-M70",
+    "start": 361
+  },
+  "dead_bug_core": {
+    "video_id": "nA1mA9lNJ4g",
+    "start": 670
+  },
+  "bicycle_crunch": {
+    "video_id": "W1_j6H0Ahqs",
+    "start": 516
+  },
+  "reverse_crunch": {
+    "video_id": "JlQNmVkHiFM",
+    "start": 1610
+  },
+  "side_bridge_plank": {
+    "video_id": "nA1mA9lNJ4g",
+    "start": 882
+  },
+  "mountain_climber": {
+    "video_id": "W1_j6H0Ahqs",
+    "start": 216
+  },
+  "superman_back_posture": {
+    "video_id": "GwQT3iC-dzE",
+    "start": 1752
+  },
+  "dumbbell_squat_thruster": {
+    "video_id": "AkqiTWirMpI",
+    "start": 444
+  },
+  "step_reverse_lunge": {
+    "video_id": "8ikMgWHJsI4",
+    "start": 1114
+  },
+  "step_box_jump_squat": {
+    "video_id": "8ikMgWHJsI4",
+    "start": 1346
+  },
+  "step_bulgarian_split_squat": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 1138
+  },
+  "step_elevated_hamstring_bridge": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 1542
+  },
+  "single_leg_rdl_hana": {
+    "video_id": "A5uxbO14N2s",
+    "start": 546
+  },
+  "sumo_squat_pull_through": {
+    "video_id": "A5uxbO14N2s",
+    "start": 934
+  },
+  "side_clam_glute_med": {
+    "video_id": "DQ-RMv-NNb4",
+    "start": 1695
+  },
+  "z_sit_shoulder_press": {
+    "video_id": "KQUsH5GUxns",
+    "start": 718
+  },
+  "db_renegade_row": {
+    "video_id": "PZCY-TDI64U",
+    "start": 1182
+  },
+  "db_deadlift_to_bicep_curl": {
+    "video_id": "AkqiTWirMpI",
+    "start": 295
+  },
+  "db_squat_to_push_out": {
+    "video_id": "AkqiTWirMpI",
+    "start": 872
+  },
+  "db_row_to_front_raise": {
+    "video_id": "AkqiTWirMpI",
+    "start": 1086
+  },
+  "db_lunge_to_press": {
+    "video_id": "AkqiTWirMpI",
+    "start": 678
+  },
+  "db_cocoons_core": {
+    "video_id": "AkqiTWirMpI",
+    "start": 1276
+  },
+  "chin_tuck_5s_rehab": {
+    "video_id": "io8ck6gfrvw",
+    "start": 405
+  },
+  "floor_slide_90_rehab": {
+    "video_id": "io8ck6gfrvw",
+    "start": 826
+  },
+  "prone_y_raise_rehab": {
+    "video_id": "io8ck6gfrvw",
+    "start": 1052
+  },
+  "kneeling_pushup_plus": {
+    "video_id": "io8ck6gfrvw",
+    "start": 1212
+  },
+  "bird_dog_neutral_spine": {
+    "video_id": "nA1mA9lNJ4g",
+    "start": 336
+  },
+  "thoracic_extension_recovery": {
+    "video_id": "io8ck6gfrvw",
+    "start": 1440
+  },
+  "arnold_dumbbell_press": {
+    "video_id": "Zlc1b09bms4",
+    "start": 795
+  },
+  "dumbbell_pullover": {
+    "video_id": "gWAa_jwXQB0",
+    "start": 860
+  },
+  "lateral_to_front_combo": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 395
+  },
+  "hammer_curl": {
+    "video_id": "Zlc1b09bms4",
+    "start": 1182
+  },
+  "dumbbell_curl_to_press": {
+    "video_id": "IcCMckteTmY",
+    "start": 1158
+  },
+  "standing_dumbbell_calf_raise": {
+    "video_id": "F2oXnl1kAQA",
+    "start": 456
+  },
+  "push_up_to_side_plank": {
+    "video_id": "W1_j6H0Ahqs",
+    "start": 62
+  },
+  "miniband_monster_walk": {
+    "video_id": "JlQNmVkHiFM",
+    "start": 80
+  },
+  "miniband_seated_hip_abduction": {
+    "video_id": "JlQNmVkHiFM",
+    "start": 304
+  },
+  "miniband_standing_kickback": {
+    "video_id": "Iz-i9EQlSxY",
+    "start": 215
+  },
+  "band_back_flyes": {
+    "video_id": "Vwrwc3HWzSo",
+    "start": 1714
+  },
+  "band_external_rotation": {
+    "video_id": "Vwrwc3HWzSo",
+    "start": 1569
+  },
+  "band_squat_row": {
+    "video_id": "Vwrwc3HWzSo",
+    "start": 512
+  },
+  "db_fly_to_close_press": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 1455
+  },
+  "db_l_raise_shoulder": {
+    "video_id": "nOJMf1YRRDA",
+    "start": 430
+  },
+  "db_standing_lu_raise": {
+    "video_id": "MwGRGkkUkag",
+    "start": 460
+  },
+  "miniband_standing_abduction": {
+    "video_id": "mk-FkrYyKew",
+    "start": 1907
+  },
+  "band_row_to_reverse_fly": {
+    "video_id": "vV_EH7jGwSk",
+    "start": 440
+  },
+  "band_single_arm_row": {
+    "video_id": "wplB2mIZPbk",
+    "start": 341
+  },
+  "quadruped_fire_hydrant": {
+    "video_id": "uV7YxikcA4M",
+    "start": 182
+  },
+  "dumbbell_curtsy_lunge": {
+    "video_id": "O0WbBTkXJ7Y",
+    "start": 1149
+  },
+  "step_hip_thrust_hana": {
+    "video_id": "mk-FkrYyKew",
+    "start": 1250
+  },
+  "single_leg_glute_bridge": {
+    "video_id": "uu3cyZxlQ9Q",
+    "start": 1159
+  },
+  "kneeling_tricep_pushup": {
+    "video_id": "PZCY-TDI64U",
+    "start": 1874
+  },
+  "db_rdl_to_row_combo": {
+    "video_id": "IcCMckteTmY",
+    "start": 1186
+  },
+  "step_up_knee_drive": {
+    "video_id": "IcCMckteTmY",
+    "start": 1334
+  },
+  "db_gorilla_row": {
+    "video_id": "PZCY-TDI64U",
+    "start": 1150
+  },
+  "db_wide_bicep_curl": {
+    "video_id": "Zlc1b09bms4",
+    "start": 1226
+  },
+  "db_russian_twist_core": {
+    "video_id": "37EFJEi61h0",
+    "start": 1695
+  },
+  "step_bench_tricep_dip": {
+    "video_id": "PZCY-TDI64U",
+    "start": 502
+  },
+  "prone_swimmer_posture": {
+    "video_id": "25bRgCGT_8E",
+    "start": 944
+  },
+  "db_seated_shoulder_press": {
+    "video_id": "MwGRGkkUkag",
+    "start": 586
+  },
+  "db_heel_elevated_squat": {
+    "video_id": "Iz-i9EQlSxY",
+    "start": 1177
+  }
+}

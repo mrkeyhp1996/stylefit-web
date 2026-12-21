@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 
+import requests
 import yt_dlp
 from fastapi import HTTPException
 
@@ -34,7 +35,8 @@ download_semaphore = asyncio.Semaphore(3)
 SUPPORTED_DOMAINS = [
     "youtube.com", "youtu.be",
     "soundcloud.com", "on.soundcloud.com",
-    "facebook.com", "fb.watch", "fb.com"
+    "facebook.com", "fb.watch", "fb.com",
+    "open.spotify.com", "spotify.com", "spotify.link", "spoti.fi"
 ]
 
 def sanitize_filename(name: str) -> str:
@@ -67,6 +69,8 @@ def detect_platform(url: str) -> str:
         return "soundcloud"
     if "facebook.com" in u or "fb.watch" in u or "fb.com" in u:
         return "facebook"
+    if "spotify.com" in u or "spotify.link" in u or "spoti.fi" in u:
+        return "spotify"
     return "unknown"
 
 def validate_url(url: str):
@@ -77,12 +81,216 @@ def validate_url(url: str):
     if platform == "unknown":
         raise HTTPException(
             status_code=400,
-            detail="Nền tảng chưa được hỗ trợ. Vui lòng dán link từ YouTube, Facebook hoặc SoundCloud."
+            detail="Nền tảng chưa được hỗ trợ. Vui lòng dán link từ YouTube, Facebook, SoundCloud hoặc Spotify (bài hát)."
         )
     return url, platform
 
+
+def _build_audio_options() -> list[Dict[str, Any]]:
+    return [
+        {
+            "format_id": "audio_320",
+            "label": "MP3 - 320 kbps",
+            "sublabel": "Chuẩn phòng tập / Âm thanh sắc nét nhất",
+            "type": "audio",
+            "ext": "mp3",
+            "badge": "KHUYÊN DÙNG"
+        },
+        {
+            "format_id": "audio_128",
+            "label": "MP3 - 128 kbps",
+            "sublabel": "Tiết kiệm dung lượng bộ nhớ",
+            "type": "audio",
+            "ext": "mp3",
+            "badge": "TIẾT KIỆM"
+        },
+        {
+            "format_id": "audio_m4a",
+            "label": "M4A / AAC",
+            "sublabel": "Chuẩn tối ưu cho thiết bị Apple iOS",
+            "type": "audio",
+            "ext": "m4a",
+            "badge": ""
+        }
+    ]
+
+
+def resolve_spotify_track_id(url: str) -> tuple[str, str]:
+    """Chuẩn hóa link Spotify (hỗ trợ link rút gọn) và chỉ cho phép tải Track đơn lẻ."""
+    target_url = url.strip()
+    lower = target_url.lower()
+    if "spotify.link" in lower or "spoti.fi" in lower:
+        try:
+            resp = requests.get(target_url, allow_redirects=True, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+            target_url = resp.url
+            lower = target_url.lower()
+        except Exception as e:
+            logger.warning(f"Không thể mở rộng link rút gọn Spotify {url}: {e}")
+
+    if any(seg in lower for seg in ("/playlist/", "/album/", "/artist/", "/episode/", "/show/")):
+        raise HTTPException(
+            status_code=400,
+            detail="Hệ thống chỉ hỗ trợ tải từng bài hát đơn lẻ (Track) trên Spotify để bảo vệ máy chủ. Vui lòng mở bài hát cụ thể và copy link bài đó!"
+        )
+
+    m = re.search(r'/track/([A-Za-z0-9]+)', target_url)
+    if not m:
+        raise HTTPException(
+            status_code=400,
+            detail="Link Spotify không hợp lệ. Vui lòng dán link bài hát dạng open.spotify.com/track/..."
+        )
+    track_id = m.group(1)
+    return track_id, f"https://open.spotify.com/track/{track_id}"
+
+
+def fetch_spotify_track_meta(url: str) -> Dict[str, Any]:
+    """Lấy metadata bài hát Spotify nhanh (<1s) qua oEmbed & Embed."""
+    track_id, canonical_url = resolve_spotify_track_id(url)
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+
+    title = ""
+    thumbnail = ""
+    artist = ""
+    duration = 0
+
+    try:
+        r_oembed = requests.get(
+            "https://open.spotify.com/oembed",
+            params={"url": canonical_url},
+            headers=headers,
+            timeout=8,
+        )
+        if r_oembed.status_code == 200:
+            oj = r_oembed.json()
+            title = (oj.get("title") or "").strip()
+            thumbnail = (oj.get("thumbnail_url") or "").strip()
+    except Exception as e:
+        logger.warning(f"Spotify oembed warning ({track_id}): {e}")
+
+    try:
+        r_embed = requests.get(
+            f"https://open.spotify.com/embed/track/{track_id}",
+            headers=headers,
+            timeout=8,
+        )
+        if r_embed.status_code == 200:
+            html = r_embed.text
+            m_dur = re.search(r'"duration":(\d+)', html)
+            if m_dur:
+                duration = max(0, round(int(m_dur.group(1)) / 1000))
+            m_artists = re.search(r'"artists":\[(.*?)\]', html)
+            if m_artists:
+                names = re.findall(r'"name":"([^"]+)"', m_artists.group(1))
+                if names:
+                    artist = ", ".join(dict.fromkeys(names))
+            if not title:
+                m_name = re.search(r'"name":"([^"]+)"', html)
+                if m_name:
+                    title = m_name.group(1)
+    except Exception as e:
+        logger.warning(f"Spotify embed warning ({track_id}): {e}")
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Không tìm thấy thông tin bài hát Spotify này. Vui lòng kiểm tra lại đường link!"
+        )
+
+    if duration > MAX_DURATION_SECONDS:
+        mins = round(duration / 60, 1)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Thời lượng bài hát là {mins} phút, vượt quá giới hạn tối đa 90 phút của hệ thống."
+        )
+
+    return {
+        "track_id": track_id,
+        "canonical_url": canonical_url,
+        "title": title,
+        "artist": artist or "Spotify Artist",
+        "thumbnail": thumbnail,
+        "duration": duration,
+    }
+
+
+def find_best_youtube_match(artist: str, title: str, target_duration: int) -> str:
+    """Tìm nguồn audio trên YouTube khớp nhất theo tên bài, nghệ sĩ và thời lượng Spotify."""
+    queries = []
+    if artist and artist != "Spotify Artist":
+        queries.append(f"ytsearch5:{artist} - {title} official audio")
+        queries.append(f"ytsearch5:{artist} {title}")
+    else:
+        queries.append(f"ytsearch5:{title} official audio")
+        queries.append(f"ytsearch5:{title}")
+
+    ydl_opts = {
+        'quiet': True,
+        'no_warnings': True,
+        'extract_flat': True,
+        'noplaylist': True,
+    }
+
+    best_entry = None
+    best_score = float("inf")
+
+    for q in queries:
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                res = ydl.extract_info(q, download=False)
+                entries = [e for e in (res or {}).get("entries", []) if e and e.get("id")]
+                for entry in entries:
+                    dur = entry.get("duration") or 0
+                    etitle = (entry.get("title") or "").lower()
+                    score = 0.0
+                    if target_duration > 0 and dur > 0:
+                        diff = abs(dur - target_duration)
+                        if diff > max(35, target_duration * 0.35):
+                            continue
+                        score += diff
+                    elif dur > MAX_DURATION_SECONDS:
+                        continue
+
+                    if any(bad in etitle for bad in ("reaction", "tutorial", "karaoke", "cover", "1 hour", "10 hours", "slowed", "nightcore")):
+                        if not any(bad in title.lower() for bad in ("cover", "slowed", "nightcore", "karaoke")):
+                            score += 40.0
+                    if any(good in etitle for good in ("official audio", "audio", "lyrics", "topic")):
+                        score -= 5.0
+
+                    if score < best_score:
+                        best_score = score
+                        best_entry = entry
+
+            if best_entry and best_score <= 12.0:
+                break
+        except Exception as e:
+            logger.warning(f"Spotify YT search warning ({q}): {e}")
+
+    if not best_entry:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy bản nhạc khớp thời lượng trên YouTube/SoundCloud cho bài Spotify này (có thể là bản remix độc quyền chỉ có trên Spotify)."
+        )
+
+    vid_id = best_entry["id"]
+    return best_entry.get("url") if str(best_entry.get("url", "")).startswith("http") else f"https://www.youtube.com/watch?v={vid_id}"
+
 def extract_media_info_sync(url: str, platform: str) -> Dict[str, Any]:
     """Trích xuất thông tin nhanh không tải file (mất ~1-2s)."""
+    if platform == "spotify":
+        meta = fetch_spotify_track_meta(url)
+        return {
+            "ok": True,
+            "url": meta["canonical_url"],
+            "platform": "spotify",
+            "title": meta["title"],
+            "uploader": meta["artist"],
+            "thumbnail": meta["thumbnail"],
+            "duration": meta["duration"],
+            "duration_formatted": format_duration(meta["duration"]),
+            "audio_options": _build_audio_options(),
+            "video_options": []
+        }
+
     ydl_opts = {
         'quiet': True,
         'no_warnings': True,
@@ -146,32 +354,7 @@ def extract_media_info_sync(url: str, platform: str) -> Dict[str, Any]:
 
             effective_max = max(max_height, max_width)
 
-            audio_options = [
-                {
-                    "format_id": "audio_320",
-                    "label": "MP3 - 320 kbps",
-                    "sublabel": "Chuẩn phòng tập / Âm thanh sắc nét nhất",
-                    "type": "audio",
-                    "ext": "mp3",
-                    "badge": "KHUYÊN DÙNG"
-                },
-                {
-                    "format_id": "audio_128",
-                    "label": "MP3 - 128 kbps",
-                    "sublabel": "Tiết kiệm dung lượng bộ nhớ",
-                    "type": "audio",
-                    "ext": "mp3",
-                    "badge": "TIẾT KIỆM"
-                },
-                {
-                    "format_id": "audio_m4a",
-                    "label": "M4A / AAC",
-                    "sublabel": "Chuẩn tối ưu cho thiết bị Apple iOS",
-                    "type": "audio",
-                    "ext": "m4a",
-                    "badge": ""
-                }
-            ]
+            audio_options = _build_audio_options()
 
             video_options = []
             if platform in ("youtube", "facebook") and (has_video or effective_max > 0):
@@ -324,9 +507,19 @@ def download_media_sync(url: str, format_id: str) -> tuple[Path, str, str]:
         raise HTTPException(status_code=400, detail="Định dạng yêu cầu không hợp lệ.")
 
     try:
+        download_target_url = clean_url
+        preferred_title = None
+
+        if platform == "spotify":
+            if not format_id.startswith("audio_"):
+                raise HTTPException(status_code=400, detail="Spotify chỉ hỗ trợ tải định dạng âm thanh (MP3 / M4A).")
+            sp_meta = fetch_spotify_track_meta(clean_url)
+            preferred_title = f"{sp_meta['artist']} - {sp_meta['title']}" if sp_meta["artist"] != "Spotify Artist" else sp_meta["title"]
+            download_target_url = find_best_youtube_match(sp_meta["artist"], sp_meta["title"], sp_meta["duration"])
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(clean_url, download=True)
-            raw_title = info.get("title", "StyleFit_Download")
+            info = ydl.extract_info(download_target_url, download=True)
+            raw_title = preferred_title or info.get("title", "StyleFit_Download")
 
         # Tìm file đã xuất hiện trong thư mục tạm
         created_files = list(output_dir.glob(f"*.{final_ext}"))
@@ -341,6 +534,9 @@ def download_media_sync(url: str, format_id: str) -> tuple[Path, str, str]:
         safe_name = sanitize_filename(raw_title) + f".{final_ext}"
         return target_file, safe_name, media_type
 
+    except HTTPException:
+        shutil.rmtree(output_dir, ignore_errors=True)
+        raise
     except Exception as e:
         shutil.rmtree(output_dir, ignore_errors=True)
         logger.error(f"Lỗi tải file {clean_url} dạng {format_id}: {e}")
